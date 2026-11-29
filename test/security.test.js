@@ -103,6 +103,48 @@ test("admin transactions validate the document, revision, and session", async t 
   assert.equal((await app.request("GET", "/api/admin/db", undefined, cookie)).status, 401);
 });
 
+test("the optional admin allowlist restricts the page and APIs without closing public registration", async t => {
+  const app = await start(t, { ADMIN_ALLOWED_IPS: "192.0.2.10,2001:db8::20", TRUST_PROXY: "1" });
+  const operator = { "X-Forwarded-For": "192.0.2.10" };
+  const visitor = { "X-Forwarded-For": "192.0.2.11" };
+  for (const path of ["/admin.html", "/%61dmin.html"]) {
+    assert.equal((await fetch(app.url + path, { headers: operator })).status, 200);
+    assert.equal((await fetch(app.url + path, { headers: visitor })).status, 403);
+  }
+  const auth = { user: "review-admin", pass: adminPassword };
+  assert.equal((await app.request("POST", "/api/admin/login", auth, undefined, visitor)).status, 403);
+  assert.equal((await app.request("POST", "/api/admin/login", auth)).status, 403);
+  const login = await app.request("POST", "/api/admin/login", auth, undefined, operator);
+  assert.equal(login.status, 200);
+  assert.equal((await app.request("GET", "/api/admin/db", undefined, login.cookie, operator)).status, 200);
+  assert.equal((await app.request("GET", "/api/admin/db", undefined, login.cookie, visitor)).status, 403);
+  assert.equal((await app.request("GET", "/api/admin/db", undefined, login.cookie, { "X-Forwarded-For": "2001:0db8:0:0:0:0:0:20" })).status, 200);
+  assert.equal((await app.request("GET", "/api/events", undefined, undefined, visitor)).status, 200);
+  const { data } = await app.request("POST", "/api/admin/events", { title: "访客报名回归", status: "open" }, login.cookie, operator);
+  assert.ok(data.event);
+  const signup = await app.request("POST", "/api/events/" + data.event.slug + "/register", {
+    name: "本地测试", phone: "13900006518", consent: true
+  }, undefined, visitor);
+  assert.equal(signup.status, 200);
+});
+
+test("response policies keep required rates and avatar sources and deny unused browser permissions", async t => {
+  const app = await start(t);
+  const home = await fetch(app.url + "/");
+  assert.equal(home.status, 200);
+  assert.equal(home.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=(), payment=()");
+  const directives = new Map(home.headers.get("content-security-policy").split("; ").map(value => {
+    const [name, ...sources] = value.split(" ");
+    return [name, sources];
+  }));
+  assert.deepEqual(directives.get("connect-src"), ["'self'", "https://api.exchangerate-api.com", "https://api.frankfurter.dev", "https://open.er-api.com"]);
+  assert.deepEqual(directives.get("img-src"), ["'self'", "data:", "blob:"]);
+  const profile = await fetch(app.url + "/profile.html");
+  assert.match(profile.headers.get("content-security-policy"), /img-src 'self' data: blob: https:;/);
+  const event = await fetch(app.url + "/e/sample");
+  assert.match(event.headers.get("content-security-policy"), /img-src 'self' data: blob:;/);
+});
+
 test("admin client stops live operations when the document write conflicts", async () => {
   const calls = [];
   const f = frontend(async (url, opts) => {
@@ -143,7 +185,7 @@ test("production rejects weak config before listen; blocks demo, enforces Secure
   const invalidDir = fs.mkdtempSync(path.join(os.tmpdir(), "yiwu-invalid-"));
   t.after(() => fs.rmSync(invalidDir, { recursive: true, force: true }));
   const child = spawn(process.execPath, ["server.js"], { cwd: root, windowsHide: true, env: {
-    ...process.env, DATA_DIR: invalidDir, PORT: "0", NODE_ENV: "production", SMS_MODE: "demo", SESSION_SECRET: "short", ADMIN_USER: "admin", ADMIN_PASS: "ywai2026"
+    ...process.env, DATA_DIR: invalidDir, PORT: "0", NODE_ENV: "production", SMS_MODE: "demo", SESSION_SECRET: "short", ADMIN_USER: "admin", ADMIN_PASS: "ywai2026", ADMIN_ALLOWED_IPS: "example.com"
   }});
   let output = "";
   child.stdout.on("data", c => { output += c; });
@@ -151,6 +193,7 @@ test("production rejects weak config before listen; blocks demo, enforces Secure
   const [code] = await once(child, "exit");
   assert.equal(code, 1); assert.ok(!output.includes("http://"));
   assert.ok(output.includes("configuration invalid"));
+  assert.match(output, /ADMIN_ALLOWED_IPS/);
   const app = await start(t, { NODE_ENV: "production", SMS_MODE: "api", COOKIE_SECURE: "1",
     TRUST_PROXY: "1", SMS_SEND_URL: "http://127.0.0.1:9/send", SMS_VERIFY_URL: "http://127.0.0.1:9/verify" });
   const auth = await app.request("POST", "/api/admin/login", { user: "review-admin", pass: adminPassword }, undefined, { "X-Forwarded-Proto": "https" });
