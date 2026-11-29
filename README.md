@@ -56,6 +56,7 @@ npm start
 | `DATA_DIR` | 数据目录，默认 `./data` |
 | `COOKIE_SECURE` | `1` 强制 Secure Cookie，生产默认开启 |
 | `TRUST_PROXY` / `TRUSTED_PROXY_IPS` | 只有前者设为 `1` 且连接来自后者列出的 IP，才读取反代头。默认可信地址是回环地址 |
+| `ADMIN_ALLOWED_IPS` | 可选，逗号分隔的运营 IPv4/IPv6 地址。启用后后台入口及接口还需匹配列表。反代必须正确设置 `X-Forwarded-For`，普通访客仍可报名 |
 
 ## 上线清单
 
@@ -75,6 +76,13 @@ npm start
 5. 安装并启动服务：`cp deploy/yiwu-ai-circle.service /etc/systemd/system/`，`systemctl daemon-reload && systemctl enable --now yiwu-ai-circle`，用 `journalctl -u yiwu-ai-circle` 看日志。
 6. `cp deploy/Caddyfile /etc/caddy/Caddyfile && systemctl reload caddy`，Caddy 会自动申请证书。
 7. 定期备份 `/var/lib/yiwu-ai-circle`（含 `uploads/`）。更新代码：在 `/opt/yiwu-ai-circle` 拉取新版本后 `systemctl restart yiwu-ai-circle`。
+
+### 已经使用 Nginx 的服务器
+
+- 参考 [义乌 AI 圈站点配置](deploy/nginx-yiwuai.conf.example)，沿用服务器现有反代，只替换义乌 AI 圈自己的站点文件。先配置 `www` 的 DNS 并签发覆盖裸域及 `www` 的证书，按实际环境调整应用端口、证书路径和 ACME 目录。签发前可保留现有 HTTP 验证入口，证书就绪后再启用 HTTPS 跳转。
+- [默认站点拒绝模板](deploy/nginx-default-reject.conf.example) 会拒绝未知 SNI 及未匹配的 HTTP 请求。它是整台反代的默认配置。先用 `nginx -T` 检查已有默认站点，并确认其他项目不依赖默认路由，再决定是否替换。通过 `nginx -t` 后平滑重载。
+- HTTP/2 评估以发行版实际软件包和生效的连接限制为准。响应头里的上游版本号无法反映发行版补丁。参见 [Ubuntu CVE-2023-44487 记录](https://ubuntu.com/security/CVE-2023-44487)。
+- 浏览器连接仅允许本站和首页使用的三家汇率接口。个人主页和后台仍支持现有 HTTPS 外链图片。活动设置里的「报名咨询」会显示在公开报名页，填公开业务联系方式或留空。
 
 ## 运营后台
 

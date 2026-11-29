@@ -1,0 +1,45 @@
+# Include inside nginx's http block after both DNS records and certificates are ready.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name yiwuai.homes www.yiwuai.homes;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/lib/yiwu-ai-circle-acme;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 308 https://yiwuai.homes$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name www.yiwuai.homes;
+
+    ssl_certificate /etc/letsencrypt/live/yiwuai.homes/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/yiwuai.homes/privkey.pem;
+    return 308 https://yiwuai.homes$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name yiwuai.homes;
+
+    ssl_certificate /etc/letsencrypt/live/yiwuai.homes/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/yiwuai.homes/privkey.pem;
+    server_tokens off;
+    keepalive_requests 500;
+    client_max_body_size 16m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host yiwuai.homes;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

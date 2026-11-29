@@ -48,6 +48,13 @@ const NODE_ENV = (conf("NODE_ENV") || "development").toLowerCase();
 const IS_PRODUCTION = NODE_ENV === "production";
 const TRUST_PROXY = conf("TRUST_PROXY") === "1";
 const TRUSTED_PROXY_IPS = new Set((conf("TRUSTED_PROXY_IPS") || "127.0.0.1,::1").split(",").map(normalizeIp));
+const ADMIN_ALLOWED_IPS_SETTING = conf("ADMIN_ALLOWED_IPS").trim();
+const ADMIN_ALLOWED_IPS = ADMIN_ALLOWED_IPS_SETTING.split(",").map(normalizeIp).filter(Boolean);
+const adminAllowedAddresses = new net.BlockList();
+for (const ip of ADMIN_ALLOWED_IPS) {
+  const family = net.isIP(ip);
+  if (family) adminAllowedAddresses.addAddress(ip, family === 6 ? "ipv6" : "ipv4");
+}
 function normalizeIp(ip) { return String(ip).trim().replace(/^::ffff:/, ""); }
 function trustedProxy(req) { return TRUST_PROXY && TRUSTED_PROXY_IPS.has(normalizeIp(req.socket.remoteAddress)); }
 
@@ -274,14 +281,21 @@ function str(v, max) {
   return String(v == null ? "" : v).trim().slice(0, max);
 }
 
-function clientIp(req) {
+function clientIp(req, requireForwarded = false) {
   const direct = normalizeIp(req.socket.remoteAddress || "");
   if (!trustedProxy(req)) return direct;
   const forwarded = String(req.headers["x-forwarded-for"] || "").split(",").map(normalizeIp);
-  if (!forwarded.length || !forwarded.every(ip => net.isIP(ip))) return direct;
+  if (!forwarded.every(ip => net.isIP(ip))) return requireForwarded ? "" : direct;
   const chain = forwarded.concat(direct);
   while (chain.length > 1 && TRUSTED_PROXY_IPS.has(chain[chain.length - 1])) chain.pop();
   return chain[chain.length - 1];
+}
+
+function adminIpAllowed(req) {
+  if (!ADMIN_ALLOWED_IPS.length) return true;
+  const ip = clientIp(req, true);
+  const family = net.isIP(ip);
+  return family !== 0 && adminAllowedAddresses.check(ip, family === 6 ? "ipv6" : "ipv4");
 }
 
 /* 简单的内存限流：key -> [时间戳] */
@@ -579,6 +593,7 @@ function checkAdminLogin(user, pass) {
 
 /* 后台会话绑定账号与口令版本：改密码后旧会话全部失效。 */
 function adminSession(req) {
+  if (!adminIpAllowed(req)) return null;
   const data = unsign(parseCookies(req)[ADMIN_COOKIE], ADMIN_TTL_SECONDS);
   if (!data || !data.a || !data.s || !(adminSessions.get(data.s) > Date.now())) return null;
   const acc = adminAccount();
@@ -773,6 +788,7 @@ function serveStatic(req, res, pathname) {
     return fail(res, 400, "bad_path");
   }
   if (rel === "/" || rel === "") rel = "/index.html";
+  if (rel === "/admin.html" && !adminIpAllowed(req)) return fail(res, 403, "admin_ip_denied", "当前网络无法访问后台");
 
   const notFound = function () {
     const page = path.join(STATIC_DIR, "404.html");
@@ -1603,10 +1619,23 @@ const server = http.createServer(function (req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https:; font-src 'self' data: https:");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  let documentPath = pathname;
+  try { documentPath = decodeURIComponent(pathname); } catch { /* 静态路由负责返回格式错误 */ }
+  const profile = documentPath === "/profile.html" || documentPath === "/admin.html";
+  const images = "img-src 'self' data: blob:" + (profile ? " https:" : "");
+  res.setHeader("Content-Security-Policy", [
+    "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'", "form-action 'self'",
+    "script-src 'self'", "style-src 'self' 'unsafe-inline'", images,
+    "connect-src 'self' https://api.exchangerate-api.com https://api.frankfurter.dev https://open.er-api.com",
+    "font-src 'self' data:"
+  ].join("; "));
   if (IS_PRODUCTION && requestIsHttps(req)) res.setHeader("Strict-Transport-Security", "max-age=31536000");
 
   if (pathname.startsWith("/api/")) {
+    if (pathname.startsWith("/api/admin/") && !adminIpAllowed(req)) {
+      return fail(res, 403, "admin_ip_denied", "当前网络无法访问后台");
+    }
     Promise.resolve(handleApi(req, res, pathname, url)).catch(function (err) {
       console.error("[api]", req.method, pathname, err);
       if (!res.headersSent) fail(res, 500, "internal_error", "服务器开小差了，请稍后再试");
@@ -1623,6 +1652,9 @@ const server = http.createServer(function (req, res) {
 });
 
 const configurationErrors = [];
+if (ADMIN_ALLOWED_IPS_SETTING && (!ADMIN_ALLOWED_IPS.length || ADMIN_ALLOWED_IPS.some(ip => !net.isIP(ip)))) {
+  configurationErrors.push("ADMIN_ALLOWED_IPS (comma-separated IP addresses)");
+}
 if (!["api", "demo", "off"].includes(SMS_MODE)) configurationErrors.push("SMS_MODE (api / demo / off)");
 configurationErrors.push(...mailer.problems(IS_PRODUCTION));
 if (IS_PRODUCTION) {
