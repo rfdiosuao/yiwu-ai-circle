@@ -9,15 +9,21 @@ async function call(action,input={},confirm){
 }
 async function main(){
  const [action,file,confirm]=process.argv.slice(2);
+ const pub=require("./public");
+ if(Object.hasOwn(pub.tools,action)){
+  const input=file?JSON.parse(fs.readFileSync(file,"utf8").replace(/^\uFEFF/,"")):{};
+  console.log(JSON.stringify(await pub.run(action,input),null,2));return;
+ }
  if(action!=="mcp"){
-  if(!["stats","events","orders","event","order","post","product","phone","gallery"].includes(action))throw Error("node index.js stats [1|7|30] | events | orders | event file.json [confirm] | order file.json [confirm] | post/product/phone/gallery file.json [confirm] | mcp");
+  if(!["stats","events","orders","event","order","post","product","phone","gallery"].includes(action))throw Error("node index.js languages | channels | suppliers file.json | translate file.json | stats [1|7|30] | events | orders | event file.json [confirm] | order file.json [confirm] | post/product/phone/gallery file.json [confirm] | mcp");
   const input=action==="stats"?{days:Number(file||7)}:file?JSON.parse(fs.readFileSync(file,"utf8").replace(/^\uFEFF/,"")):{};
   console.log(JSON.stringify(await call(action,input,confirm),null,2));return;
  }
  const {McpServer}=require("@modelcontextprotocol/sdk/server/mcp.js");
  const {StdioServerTransport}=require("@modelcontextprotocol/sdk/server/stdio.js");
  const {z}=require("zod");
- const server=new McpServer({name:"yiwu-ops",version:"1.0.0"});
+ const server=new McpServer({name:"yiwu-ops",version:"1.1.0"});
+ pub.register(server,z);
  const text=z.string(),opt=text.optional();
  const schemas={
   stats:{days:z.union([z.literal(1),z.literal(7),z.literal(30)]).optional()},events:{},orders:{},

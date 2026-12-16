@@ -25,3 +25,7 @@
 - 生产环境必须配置 `NODE_ENV=production`、`SESSION_SECRET`、`ADMIN_USER`、`ADMIN_PASS`、`COOKIE_SECURE=1` 和 HTTPS `PUBLIC_URL`。短信未开通时可配置 `SMS_MODE=off`。
 - 临时数据、Cookie、日志放在系统临时目录，完成后清理；不要把运行数据写入 Git。
 - 不提交密钥、个人联系方式或真实支付信息。
+
+## 义乌 AI 圈接入
+
+涉及多语言、登录、AI 运营和外贸寻源时，先读 [技能入口](skills/yiwu-ai-circle/SKILL.md)，按任务加载对应参考。更改接口、字段或语言后，同步更新 tools/ops、技能参考和契约测试。

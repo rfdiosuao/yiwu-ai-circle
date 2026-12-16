@@ -1,0 +1,4 @@
+interface:
+  display_name: "义乌 AI 圈"
+  short_description: "接入义乌 AI 圈的多语言、登录、商家选品和 AI 运营工具"
+  default_prompt: "使用 $yiwu-ai-circle 检查接入状态，按任务调用已授权工具。"

@@ -56,3 +56,7 @@ Content-Type: application/json
 - node index.js post post.json 对应 preview_post 和 publish_post，参数 {"title":"沙龙公告","body":"活动详情","tag":"闲聊"}。使用义乌AI圈运营助手名义发布。
 
 MCP 连接后如看不到新工具，请重启对应的 MCP 客户端进程。
+
+## 公开工具（无需密钥）
+
+node index.js channels 查看登录配置，languages 查看语言，suppliers 和 translate 后加 JSON 文件路径。查档口示例 {"q":"玩具","size":5}，翻译示例 {"to":"es","texts":["产品目录"]}。MCP 使用同名工具。私有工具的密钥只用于 /api/ops/v1。

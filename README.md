@@ -169,3 +169,7 @@ data/              运行时数据（不入库）
 - 后台 AI 接入与工具使用见 [CLI 和 MCP](tools/ops/README.md)。运行数据目录和密钥文件不进入版本库。
 - 商品、商家目录、活动报名、社区、订单交付和访问统计由 server.js 与 lib 下模块提供。义乌购数据按 scripts/import-yiwugo.py 导入，原表单独保管。
 - 翻译使用 YW_TRANSLATION_ROOT（默认 /opt/yiwu-ai-circle）。在该目录保留 translation/translate.py 与 lang16/worker20.py，创建 translation-env Python 虚拟环境并安装 ctranslate2、sentencepiece、sacremoses、subword-nmt、cloudpickle。模型权重另行部署。translation 下放置 translate-zh_en-1_9 和 translate-en_zh-1_9。lang16 下放置 Argos 英文到 ar、es、ru、fr、pt、fa、ja、ko、vi、th、id、ms、hi、tr、de、it、nl、pl 的解压模型。每个目录可命名为 en_加语言代码。
+
+## 其他 AI 快速接入
+
+从 [SKILL.md](skills/yiwu-ai-circle/SKILL.md) 开始，运行 node skills/yiwu-ai-circle/scripts/connect.js doctor。公开查询不需要密钥。运行 python scripts/build-ops-skill.py ../yiwu-ai-circle.zip 可生成独立安装包，包含 CLI、MCP、登录与语言接口、外贸业务模板，不含凭据。

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f6f3ec">
 <title>商家入驻与认证 | 义乌AI圈</title>
-<meta name="description" content="义乌AI圈商家认证：营业执照与档口实拍双验证，基础会员 / 月，通过后进入认证商家名录。">
+<meta name="description" content="义乌AI圈商家认证：营业执照与档口实拍双验证，提供基础会员和高级会员两档服务，通过后进入认证商家名录。">
 <link rel="stylesheet" href="assets/css/styles.css?v=25">
 <link rel="stylesheet" href="assets/css/pages.css?v=26">
 <link rel="stylesheet" href="assets/css/auth.css?v=25">
@@ -16,6 +16,13 @@
 <link rel="stylesheet" href="assets/css/navigation1214.css?v=1214">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" type="image/x-icon">
 <link rel="icon" href="/assets/img/logo-icon.png" sizes="128x128" type="image/png">
+<style>
+html[lang^="en"] .plan-copy[lang="zh-CN"],html:not([lang^="en"]) .plan-copy[lang="en"],.cert__benefits[hidden]{display:none!important}
+.cert__plan-options,.cert__plan,.cert__aside,.cert__plan>span{min-width:0}
+.cert__plan small .plan-copy{overflow-wrap:anywhere}
+.cert__price-card .plan-info{margin:16px 0 0;padding-top:12px;border-top:1px solid #ffffff2b}
+.cert__benefits .course{color:#ffd2b4;font-weight:600}
+</style>
 </head>
 <body data-page="merchants" class="has-tabbar">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -211,10 +218,10 @@
     <aside class="cert__aside">
       <div class="cert__plan-options" role="group" aria-label="选择会员档位">
         <button class="cert__plan is-selected" type="button" data-plan-select="basic" aria-pressed="true">
-          <span><b>基础会员</b><small>入驻展示与基础服务</small></span><strong>¥199<small> / 月</small></strong>
+          <span><b>基础会员</b><small><span class="plan-copy" lang="zh-CN">商家展示 · Codex 线上课 · Plus 代充</span><span class="plan-copy" lang="en">Listing · Online Codex course · Plus top-up</span></small></span><strong>¥199<small> / 月</small></strong>
         </button>
         <button class="cert__plan" type="button" data-plan-select="premium" aria-pressed="false">
-          <span><b>高级会员</b><small>更高检索权重 · 派单权益 · NFC 定制卡</small></span><strong>¥999<small> / 月</small></strong>
+          <span><b>高级会员</b><small><span class="plan-copy" lang="zh-CN">含基础权益 · 线下课入场 · 优先派单</span><span class="plan-copy" lang="en">All Basic benefits · In-person classes · Priority dispatch</span></small></span><strong>¥999<small> / 月</small></strong>
         </button>
       </div>
       <div class="cert__price-card">
@@ -222,17 +229,20 @@
         <div class="cert__price"><b data-cert-price>¥199</b><span> / 月</span></div>
         <p><span data-plan-name>基础会员</span> · 单次购买一个月，不自动续费。</p>
         <ul class="cert__benefits" data-benefits-basic>
+          <li class="course"><span class="plan-copy" lang="zh-CN">赠送 Codex 线上课程</span><span class="plan-copy" lang="en">Online Codex course included</span></li>
           <li>认证徽章 + 商家名录展示</li>
           <li>买家解锁联系方式，直接加微信</li>
           <li>基础检索展示与平台服务</li>
           <li>后台可查会员状态与铺位档案</li>
         </ul>
         <ul class="cert__benefits" data-benefits-premium hidden>
-          <li>包含基础会员全部权益</li>
+          <li class="course"><span class="plan-copy" lang="zh-CN">线下课程入场资格</span><span class="plan-copy" lang="en">Admission to in-person classes</span></li>
+          <li><span class="plan-copy" lang="zh-CN">含基础会员全部权益及 Codex 线上课程</span><span class="plan-copy" lang="en">All Basic benefits, including the online Codex course</span></li>
           <li>更高检索权重，更容易被搜到</li>
           <li>优先需求派单权益</li>
           <li>义乌 AI 圈 NFC 定制卡（运营联系发放）</li>
         </ul>
+        <p class="plan-info"><span class="plan-copy" lang="zh-CN">两档均提供 1 个账号的 Plus 代充服务。订阅费用及周期请在购买会员前与运营确认。</span><span class="plan-copy" lang="en">Both plans offer Plus top-up assistance for one account. Confirm subscription fees and duration with our team before purchase.</span></p>
       </div>
       <div class="cert__note">
         <h3>认证要求</h3>
