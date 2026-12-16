@@ -6,8 +6,6 @@
 /* ---------- 合作伙伴滚动条 ---------- */
 .partners { overflow: hidden; }
 
-.partners__head-actions { display: flex; align-items: center; gap: 12px; }
-
 .marquee-toggle {
   display: inline-flex;
   align-items: center;

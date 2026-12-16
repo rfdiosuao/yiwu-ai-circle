@@ -1,0 +1,18 @@
+
+nav.tabbar{grid-template-columns:repeat(7,minmax(0,1fr))}
+.tabbar__item{min-width:0}
+#jobs{scroll-margin-top:calc(var(--hdr,64px) + 12px)}
+[data-page=orders] .orders-head-actions{flex-wrap:wrap}
+@media(max-width:760px){
+ [data-page=orders] .page-head__inner{display:block}
+ [data-page=orders] .orders-head-actions{margin-top:16px;gap:8px}
+ [data-page=orders] .orders-head-actions .btn{height:42px;font-size:14px}
+ .project-showcase__head>.btn{display:none}
+ .project-showcase__head .orders-kicker{display:none}
+ .project-showcase__head h2{font:700 21px/1.4 var(--f-sans,sans-serif)}
+ .project-showcase__head{margin-bottom:12px}
+ .project-case__top{flex-wrap:wrap;gap:6px}
+ .tabbar__item span{white-space:nowrap}
+ html[lang^=en] .tabbar__item{font-size:clamp(10px,2.7vw,12px)}
+}
+@media(max-width:760px){[data-page=orders] .page-head__bg,[data-page=events] .page-head__bg{opacity:.08}}

@@ -4,14 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f6f3ec">
-<title>商家 · 义乌AI圈</title>
+<title>义乌商家名录与义乌购店铺查询 | 义乌AI圈</title>
 <meta name="description" content="义乌AI圈认证商家名录：商贸城、北下朱、青口、廿三里、佛堂的真实档口与供应链服务商。">
-<link rel="icon" type="image/png" href="assets/img/logo-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/styles.css?v=10">
-<link rel="stylesheet" href="assets/css/pages.css?v=10">
-<link rel="stylesheet" href="assets/css/auth.css?v=10">
-<link rel="stylesheet" href="assets/css/refresh.css?v=10">
-<link rel="stylesheet" href="assets/css/mobile.css?v=10">
+<link rel="stylesheet" href="assets/css/styles.css?v=25">
+<link rel="stylesheet" href="assets/css/pages.css?v=25">
+<link rel="stylesheet" href="assets/css/auth.css?v=25">
+<link rel="stylesheet" href="assets/css/refresh.css?v=25">
+<link rel="stylesheet" href="assets/css/mobile.css?v=25">
+<link rel="canonical" href="https://yiwuai.homes/merchants.html">
+<meta property="og:url" content="https://yiwuai.homes/merchants.html"><meta property="og:title" content="义乌商家名录与义乌购店铺查询 | 义乌AI圈">
+<link rel="stylesheet" href="assets/css/navigation1214.css?v=1214">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" type="image/x-icon">
+<link rel="icon" href="/assets/img/logo-icon.png" sizes="128x128" type="image/png">
 </head>
 <body data-page="merchants" class="has-tabbar">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -19,7 +23,7 @@
 <header class="masthead">
   <div class="wrap masthead__inner">
     <a class="brand" href="index.html" aria-label="义乌AI圈首页">
-      <img class="brand__logo" src="assets/img/logo.png?v=2" alt="义乌AI圈">
+      <img class="brand__logo" src="assets/img/logo.png?v=3" alt="义乌AI圈">
     </a>
     <nav class="nav" aria-label="主导航">
       <a href="index.html" data-nav="home"><i>01</i>首页</a>
@@ -27,6 +31,7 @@
       <a href="products.html" data-nav="products"><i>03</i>AI 工具</a>
       <a href="merchants.html" data-nav="merchants"><i>04</i>商家</a>
       <a href="events.html" data-nav="events"><i>05</i>活动</a>
+      <a href="orders.html" data-nav="orders"><i>06</i>接单</a>
     </nav>
     <div class="head-actions">
       <a class="btn btn--sm btn--ink" href="login.html?redirect=merchants.html" data-auth-entry>登录 / 入场</a>
@@ -64,7 +69,8 @@
       <div class="pstat"><b data-stat="merchants">8</b><span>家已认证</span></div>
       <div class="pstat"><b>26</b><span>个市场区域</span></div>
       <div class="pstat"><b>4.8</b><span>平均响应评分</span></div>
-      <a class="btn btn--ghost btn--sm" href="certify.html">申请认证 ¥99 <span class="arrow">→</span></a>
+      <a class="btn btn--ghost btn--sm" href="/catalog" id="catalogEntry">档口选品 ↗</a>
+        <a class="btn btn--ghost btn--sm" href="certify.html">基础会员 ¥199 / 月 <span class="arrow">→</span></a>
     </div>
   </div>
 </section>
@@ -99,6 +105,30 @@
   </div>
 </div>
 
+<section class="wrap yw-section" aria-label="义乌购店铺名录">
+  <div class="yw-head">
+    <h2>义乌购店铺名录</h2>
+    <p>全量同步自义乌购，共 <b data-yw-total>…</b> 家店铺。点「去义乌购店铺」直达对方网站查看详情。</p>
+  </div>
+  <div class="filterbar yw-filter">
+    <div class="filterbar__row">
+      <span class="filterbar__label">分区</span>
+      <div class="filterbar__chips" data-yw-zones></div>
+      <label class="searchbox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+        <input type="search" placeholder="搜索店名、铺位、主营…" aria-label="搜索义乌购店铺" data-yw-search>
+      </label>
+    </div>
+  </div>
+  <div class="merchant-grid" data-yw-grid></div>
+  <div class="empty" data-yw-empty hidden><strong>没有找到匹配的店铺</strong>换个关键词或分区试试。</div>
+  <div class="yw-pager">
+    <button class="btn btn--sm btn--ghost" type="button" data-yw-prev>上一页</button>
+    <span class="mono" data-yw-info></span>
+    <button class="btn btn--sm btn--ghost" type="button" data-yw-next>下一页</button>
+  </div>
+</section>
+
 </main>
 
 <footer class="site-foot">
@@ -106,7 +136,7 @@
     <div class="foot__top">
       <div class="foot__brand">
         <a class="brand" href="index.html" aria-label="义乌AI圈首页">
-          <img class="brand__logo brand__logo--light" src="assets/img/logo-light.png?v=2" alt="义乌AI圈">
+          <img class="brand__logo brand__logo--light" src="assets/img/logo-light.png?v=3" alt="义乌AI圈">
         </a>
         <p class="foot__slogan">一鼓通天下，智联新义乌。</p>
         <p class="foot__tagline">让每个档口都有一支 AI 团队。供应链直联、工具共建、订单撮合。</p>
@@ -157,11 +187,13 @@
   <a class="tabbar__item" href="posts.html" data-tab="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5.5 19v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>社区</span></a>
   <a class="tabbar__item" href="products.html" data-tab="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>工具</span></a>
   <a class="tabbar__item" href="merchants.html" data-tab="merchants" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4.5h13L20 9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1 2.5 2.6 2.5S20 10.9 20 9.5"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4.5h4V20"/></svg><span>商家</span></a>
-  <a class="tabbar__item" href="login.html?redirect=profile.html" data-tab="profile" data-my-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></svg><span>我的</span></a>
+  <a class="tabbar__item" href="events.html" data-tab="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/></svg><span>活动</span></a>
+  <a class="tabbar__item" href="orders.html" data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M8 12h8"/></svg><span>接单</span></a><a class="tabbar__item" href="login.html?redirect=profile.html" data-tab="profile" data-my-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></svg><span>我的</span></a>
 </nav>
 
-<script src="assets/js/config.js?v=10" defer></script>
-<script src="assets/js/auth.js?v=10" defer></script>
-<script src="assets/js/site.js?v=10" defer></script>
-</body>
+<script src="assets/js/i18n.js?v=12142" defer></script>
+<script src="assets/js/config.js?v=12131" defer></script>
+<script src="assets/js/auth.js?v=12150" defer></script>
+<script src="assets/js/site.js?v=12141" defer></script>
+<script src="/assets/js/catalog-entry.js?v=1214" defer></script></body>
 </html>

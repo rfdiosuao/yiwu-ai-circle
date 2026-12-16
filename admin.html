@@ -5,16 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>运营后台 · 义乌AI圈</title>
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/png" href="assets/img/logo-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/styles.css?v=10">
-<link rel="stylesheet" href="assets/css/admin.css?v=14">
-</head>
+<link rel="stylesheet" href="assets/css/styles.css?v=25">
+<link rel="stylesheet" href="assets/css/admin.css?v=26">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" type="image/x-icon">
+<link rel="icon" href="/assets/img/logo-icon.png" sizes="128x128" type="image/png">
+<script src="/assets/js/order-zip.js?v=121602" defer></script>
+<style>
+.bundle-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0;overflow-wrap:anywhere}
+.bundle-row input{max-width:100%;min-width:0;font-size:14px}
+.bundle-row a{color:#086957;text-decoration:underline;font-weight:600}
+.bundle-row button{cursor:pointer}
+.bundle-row label{max-width:100%}
+.orders-form #commitBox input{width:18px;height:18px;vertical-align:middle}
+</style><link rel="stylesheet" href="/assets/traffic-admin.css?v=121601"><script defer src="/assets/js/traffic-admin.js?v=1621"></script><script defer src="/assets/js/ops-admin.js?v=2"></script></head>
 <body>
 
 <!-- ================= AUTH GATE ================= -->
 <div class="agate" id="gate">
   <div class="agate__card">
-    <img class="agate__logo" src="assets/img/logo.png?v=2" alt="义乌AI圈">
+    <img class="agate__logo" src="assets/img/logo.png?v=3" alt="义乌AI圈">
     <div class="agate__kicker">运营后台</div>
     <h1>后台登录</h1>
     <p class="agate__sub">义乌AI圈的运营后台。用户、订阅、商家、内容，一切可配置。</p>
@@ -40,12 +49,13 @@
 <div class="adm" id="app" hidden>
   <aside class="side">
     <div class="side__brand">
-      <img class="side__logo" src="assets/img/logo-light.png?v=2" alt="义乌AI圈">
+      <img class="side__logo" src="assets/img/logo-light.png?v=3" alt="义乌AI圈">
       <em class="side__tag">运营后台</em>
     </div>
 
     <nav class="side__nav" id="nav" aria-label="后台导航"></nav>
 
+    <button type="button" id="opsOpen" style="margin:8px 18px;padding:10px;background:#302f28;color:white;border:1px solid #756f61;border-radius:10px;cursor:pointer">AI 接入管理 ↗</button>
     <div class="side__foot">
       <span class="avatar" id="sideAvatar">管</span>
       <span class="side__who">
@@ -98,10 +108,11 @@
   </div>
 </div>
 
-<script src="assets/js/admin-data.js?v=10"></script>
-<script src="assets/js/admin.js?v=11"></script>
-<script src="assets/js/invite.js?v=6"></script>
-<script src="assets/js/invite-tech.js?v=3"></script>
-<script src="assets/js/admin-events.js?v=16"></script>
+<script src="assets/js/admin-data.js?v=25" defer></script>
+<script src="assets/js/admin.js?v=121616" defer></script>
+<script src="assets/js/invite.js?v=25" defer></script>
+<script src="assets/js/invite-tech.js?v=25" defer></script>
+<script src="assets/js/admin-events.js?v=25" defer></script>
 </body>
 </html>
+

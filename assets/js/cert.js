@@ -4,11 +4,16 @@
 (function () {
   "use strict";
 
-  var PRICE_FALLBACK = "99";
+  function english() { return Boolean(window.YW && window.YW.i18n && window.YW.i18n.language() === "en"); }
+
+  var PRICE_FALLBACK = "199";
   var CACHE_KEY = "ywai.cert.app.v1";
 
   var state = {
     price: PRICE_FALLBACK,
+    durationLabel: "1 个月",
+    plans: [],
+    planId: "basic",
     smsMode: "demo",
     configured: false,
     user: null,
@@ -145,6 +150,7 @@
       if (!r.data.ok) {
         toast(r.data.message || "认证服务暂不可用");
         if (r.data.error === "payment_not_configured") {
+          state.application=r.data.application || state.application;
           fillApplyDraft();
           showStep("apply");
         }
@@ -154,7 +160,9 @@
       state.access = r.data.access;
       state.application = r.data.application;
       state.purchase = r.data.purchase;
+      state.planId = r.data.planId || (state.application && state.application.planId) || state.planId;
       state.price = r.data.price || state.price;
+      state.durationLabel = (r.data.plan && r.data.plan.durationLabel) || r.data.durationLabel || state.durationLabel;
       state.user = r.data.user || state.user;
 
       paintPrice();
@@ -194,8 +202,24 @@
   }
 
   function paintPrice() {
+    var plan = state.plans.filter(function (item) { return item.id === state.planId; })[0] || { id: state.planId, name: state.planId === "premium" ? "高级会员" : "基础会员", price: state.price, durationLabel: state.durationLabel };
+    state.price = plan.price || state.price;
+    state.durationLabel = plan.durationLabel || state.durationLabel;
     setText("[data-pay-price]", money(state.price));
     setText("[data-pay-amount]", money(state.price));
+    setText("[data-cert-price]", money(state.price));
+    setText("[data-plan-name]", plan.name);
+    setText("[data-cert-duration]", state.durationLabel);
+    var isPremium = state.planId === "premium";
+    var basicBenefits = $("[data-benefits-basic]");
+    var premiumBenefits = $("[data-benefits-premium]");
+    if (basicBenefits) basicBenefits.hidden = isPremium;
+    if (premiumBenefits) premiumBenefits.hidden = !isPremium;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-plan-select]"), function (button) {
+      var selected = button.dataset.planSelect === state.planId;
+      button.setAttribute("aria-pressed", String(selected));
+      button.classList.toggle("is-selected", selected);
+    });
     var submit = $("[data-apply-submit]");
     if (submit) submit.innerHTML = '提交并去支付 ' + money(state.price) + ' <span class="arrow">→</span>';
   }
@@ -267,7 +291,7 @@
   function countdown(btn) {
     var left = 60;
     btn.disabled = true;
-    btn.textContent = left + "s 后重发";
+    btn.textContent = english() ? left + "s to resend" : left + "s 后重发";
     var timer = setInterval(function () {
       left -= 1;
       if (left <= 0) {
@@ -276,7 +300,7 @@
         btn.textContent = "重新获取";
         return;
       }
-      btn.textContent = left + "s 后重发";
+      btn.textContent = english() ? left + "s to resend" : left + "s 后重发";
     }, 1000);
   }
 
@@ -305,12 +329,22 @@
 
     var back = $("[data-back-auth]");
     if (back) back.addEventListener("click", function () { showStep("auth"); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-plan-select]"), function (button) {
+      button.addEventListener("click", function () {
+        if (button.disabled) return;
+        state.planId = button.dataset.planSelect;
+        var plan = state.plans.filter(function (item) { return item.id === state.planId; })[0];
+        if (plan) { state.price = plan.price; state.durationLabel = plan.durationLabel; }
+        paintPrice();
+      });
+    });
 
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
       clearErrors(form);
 
       var payload = {
+        planId: state.planId,
         shopName: ($("#cShop").value || "").trim(),
         zone: $("#cZone").value || "",
         stallNo: ($("#cStall").value || "").trim(),
@@ -356,13 +390,14 @@
         if (!r.data.ok) {
           if (r.status === 401) {
             showStep("auth");
-            toast("请重新确认手机号");
+            toast("请重新登录");
             return;
           }
           toast(r.data.message || "提交失败，请检查资料");
           return;
         }
         state.application = r.data.application;
+        state.purchase=null;
         writeCache(r.data.application);
         fillPay();
         showStep("pay");
@@ -397,7 +432,7 @@
       }
       if (hint) hint.textContent = "支付页与二维码由爱猹收提供。链接有效期较短，过期请点下方按钮重新获取。";
     } else {
-      if (link) link.setAttribute("aria-disabled", "true");
+      if (link) { link.removeAttribute("href");link.setAttribute("aria-disabled", "true"); }
       if (box) box.hidden = true;
       if (hint) {
         hint.textContent = state.access === "unavailable"
@@ -470,7 +505,15 @@
   function boot() {
     api("/api/cert/config").then(function (r) {
       if (r.data && r.data.ok) {
-        state.price = r.data.price || state.price;
+        state.plans = Array.isArray(r.data.plans) ? r.data.plans : [];
+        var selectedPlan = state.plans.filter(function (plan) { return plan.id === state.planId && plan.configured; })[0];
+        if (!selectedPlan) state.planId = "basic";
+        selectedPlan = state.plans.filter(function (plan) { return plan.id === state.planId; })[0];
+        if (selectedPlan) { state.price = selectedPlan.price; state.durationLabel = selectedPlan.durationLabel; }
+        else state.price = r.data.price || state.price;
+        var premiumPlan = state.plans.filter(function (plan) { return plan.id === "premium"; })[0];
+        var premiumButton = $('[data-plan-select="premium"]');
+        if (premiumButton && premiumPlan && !premiumPlan.configured) { premiumButton.disabled = true; premiumButton.setAttribute("aria-disabled", "true"); }
         state.smsMode = r.data.smsMode || state.smsMode;
         state.configured = Boolean(r.data.configured);
         paintPrice();

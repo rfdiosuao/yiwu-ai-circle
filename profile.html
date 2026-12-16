@@ -6,13 +6,17 @@
 <meta name="theme-color" content="#f6f3ec">
 <title>个人主页 · 义乌AI圈</title>
 <meta name="description" content="义乌AI圈个人主页：写下你在义乌做的事，放上电话、微信与照片，让别人一眼找到你。">
-<link rel="icon" type="image/png" href="assets/img/logo-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/styles.css?v=10">
-<link rel="stylesheet" href="assets/css/pages.css?v=10">
-<link rel="stylesheet" href="assets/css/auth.css?v=10">
-<link rel="stylesheet" href="assets/css/profile.css?v=10">
-<link rel="stylesheet" href="assets/css/refresh.css?v=10">
-<link rel="stylesheet" href="assets/css/mobile.css?v=10">
+<link rel="stylesheet" href="assets/css/styles.css?v=25">
+<link rel="stylesheet" href="assets/css/pages.css?v=25">
+<link rel="stylesheet" href="assets/css/auth.css?v=25">
+<link rel="stylesheet" href="assets/css/profile.css?v=12132">
+<link rel="stylesheet" href="assets/css/refresh.css?v=25">
+<link rel="stylesheet" href="assets/css/mobile.css?v=25">
+<meta name="robots" content="noindex"><link rel="stylesheet" href="assets/css/navigation1214.css?v=1214">
+<link rel="stylesheet" href="assets/contacts.css?v=5">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" type="image/x-icon">
+<link rel="icon" href="/assets/img/logo-icon.png" sizes="128x128" type="image/png">
+<link rel="stylesheet" href="/assets/shop-profile.css?v=121502">
 </head>
 <body data-page="profile" class="has-tabbar">
 <a class="skip-link" href="#profileMain">跳到主要内容</a>
@@ -20,7 +24,7 @@
 <header class="masthead">
   <div class="wrap masthead__inner">
     <a class="brand" href="index.html" aria-label="义乌AI圈首页">
-      <img class="brand__logo" src="assets/img/logo.png?v=2" alt="义乌AI圈">
+      <img class="brand__logo" src="assets/img/logo.png?v=3" alt="义乌AI圈">
     </a>
     <nav class="nav" aria-label="主导航">
       <a href="index.html" data-nav="home"><i>01</i>首页</a>
@@ -28,6 +32,7 @@
       <a href="products.html" data-nav="products"><i>03</i>AI 工具</a>
       <a href="merchants.html" data-nav="merchants"><i>04</i>商家</a>
       <a href="events.html" data-nav="events"><i>05</i>活动</a>
+      <a href="orders.html" data-nav="orders"><i>06</i>接单</a>
     </nav>
     <div class="head-actions">
       <a class="btn btn--sm btn--ink" href="login.html?redirect=profile.html" data-auth-entry>登录 / 入场</a>
@@ -72,17 +77,20 @@
           <span id="pName">圈友</span>
           <span class="tag tag--teal" id="pRole">圈友</span>
         </h1>
-        <p class="pcard__tag" id="pTag"></p>
+        <button type="button" id="publicNumber" hidden></button><p class="pcard__tag" id="pTag"></p>
         <div class="pcard__tags" id="pTags"></div>
       </div>
+      <div id="pContact"></div>
       <div class="pcard__acts">
         <button class="btn btn--sm btn--red" id="pEdit" type="button" hidden>装扮主页 <span class="arrow">✎</span></button>
         <button class="btn btn--sm btn--ghost" id="pShare" type="button">复制主页链接</button>
       </div>
     </section>
 
+
     <div class="pstats" id="pStats"></div>
 
+    <section id="shopPanel" class="shopbar" hidden></section>
     <div class="pbody">
       <div class="pmain">
 
@@ -97,7 +105,7 @@
         </section>
 
         <section class="pblock">
-          <div class="pblock__head"><h2>相册</h2><span class="mono" id="pCount"></span></div>
+          <div class="pblock__head"><h2>商品与档口</h2><a id="film" target="_blank" rel="noopener noreferrer" hidden>▶ 看宣传片</a><span class="mono" id="pCount"></span></div>
           <div class="gallery" id="pGallery"></div>
         </section>
 
@@ -109,7 +117,7 @@
       </div>
 
       <aside class="pside">
-        <div id="pContact"></div>
+
         <div id="pAbout"></div>
         <div id="pSideTags"></div>
       </aside>
@@ -155,7 +163,12 @@
       <p class="dhint">当前封面：<b id="themeName">纸</b>。大字会用你昵称的第一个字。</p>
 
       <div class="psection">头像</div>
-      <div class="avatar-edit">
+      <details class="import-panel"><summary>一键建档 · 粘贴店铺资料</summary>
+<p>粘贴 1688 等店铺的介绍或一段业务描述。仅补空白项，检查后再保存。</p>
+<textarea id="sourceText" maxlength="3000" placeholder="主营：饰品、发夹&#10;所在地：义乌"></textarea>
+<button type="button" class="btn btn--sm btn--ink" id="draftText">生成草稿</button>
+<p id="draftStatus" role="status"></p></details>
+<div class="avatar-edit">
         <div class="avatar-prev" id="avatarPrev" data-tone="1">义</div>
         <div class="avatar-side">
           <button class="btn btn--ghost btn--sm" type="button" data-pick-avatar>上传头像</button>
@@ -195,21 +208,23 @@
         </div>
       </div>
 
+      <div class="psection" id="storeTitle">我的店铺</div>
+<p class="contact-note" id="storeHelp">打开平台找到自己的店铺，复制店铺主页链接粘贴到下方。保存后公开，留空隐藏。</p><div class="pgrid"><div class="pfield"><label for="link-website">我的独立站</label><input id="link-website" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="https://example.com"><span class="perr" data-err="link-website"></span></div><div class="pfield"><label for="link-yiwugo">义乌购</label><input id="link-yiwugo" type="url" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="www.yiwugo.com/hu/…"><span class="perr" data-err="link-yiwugo"></span></div><div class="pfield"><label for="link-chinagoods">Chinagoods</label><input id="link-chinagoods" type="url" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="shop.chinagoods.com"><span class="perr" data-err="link-chinagoods"></span></div></div>
       <div class="psection">联系方式</div>
       <div class="pgrid">
         <div class="pfield">
           <label for="fPhone">手机号</label>
-          <input id="fPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="11 位手机号">
-          <span class="perr" data-err="fPhone"></span>
+          <input id="fPhone" type="tel" inputmode="tel" maxlength="24" placeholder="138 0000 0000 / +1 212 555 0100">
+          <span class="perr" data-err="fPhone"></span><label class="publish-choice"><input type="checkbox" id="publicPhone"><span>公开电话</span></label>
         </div>
         <div class="pfield">
           <label for="fWechat">微信号</label>
           <input id="fWechat" type="text" maxlength="30" placeholder="方便别人加你">
-          <span class="perr" data-err="fWechat"></span>
+          <span class="perr" data-err="fWechat"></span><label class="publish-choice"><input type="checkbox" id="publicWechat"><span>公开微信号</span></label>
         </div>
       </div>
 
-      <div class="psection">关于我</div>
+      <p class="contact-note">以下链接保存后公开，留空则隐藏。</p><div class="pgrid"><div class="pfield"><label for="link-instagram">Instagram</label><input id="link-instagram" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="@shop / instagram.com/shop"><span class="perr" data-err="link-instagram"></span></div><div class="pfield"><label for="link-tiktok">TikTok</label><input id="link-tiktok" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="@shop / tiktok.com/@shop"><span class="perr" data-err="link-tiktok"></span></div><div class="pfield"><label for="link-whatsapp">WhatsApp</label><input id="link-whatsapp" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="+86 138 0000 0000"><span class="perr" data-err="link-whatsapp"></span></div><div class="pfield"><label for="link-telegram">Telegram</label><input id="link-telegram" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="@username / t.me/username"><span class="perr" data-err="link-telegram"></span></div><div class="pfield"><label for="link-facebook">Facebook</label><input id="link-facebook" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="@username / facebook.com/username"><span class="perr" data-err="link-facebook"></span></div><div class="pfield"><label for="link-feishu">飞书 / Lark</label><input id="link-feishu" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="https://applink.feishu.cn/..."><span class="perr" data-err="link-feishu"></span></div><div class="pfield"><label for="link-douyin">抖音 / Douyin</label><input id="link-douyin" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="https://www.douyin.com/user/..."><span class="perr" data-err="link-douyin"></span></div><div class="pfield"><label for="link-linkedin">LinkedIn</label><input id="link-linkedin" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="linkedin.com/in/name"><span class="perr" data-err="link-linkedin"></span></div><div class="pfield"><label for="link-x">X / Twitter</label><input id="link-x" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="@username / x.com/username"><span class="perr" data-err="link-x"></span></div><div class="pfield"><label for="link-youtube">YouTube</label><input id="link-youtube" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="@channel / youtube.com/@channel"><span class="perr" data-err="link-youtube"></span></div><div class="pfield"><label for="link-other">其他平台链接</label><input id="link-other" maxlength="600" autocapitalize="none" spellcheck="false" placeholder="https://www.youtube.com/@shop"><span class="perr" data-err="link-other"></span></div></div><div class="psection">关于我</div>
       <div class="pfield">
         <label for="fBio">简介 <i>200 字内</i></label>
         <textarea id="fBio" maxlength="200" placeholder="你在义乌做什么、擅长什么、想认识谁"></textarea>
@@ -234,8 +249,10 @@
       </div>
 
       <div class="psection">相册</div>
-      <div class="upgrid" id="upGrid"></div>
-      <p class="dhint">最多 6 张，自动压缩后存在本机。建议拍档口、样品、打包现场。</p>
+      <label for="fVideo">宣传视频链接 · 1688 / 抖音 / B站 / YouTube</label>
+<input id="fVideo" type="url" placeholder="https://" maxlength="600">
+<div class="upgrid" id="upGrid"></div>
+      <p class="dhint">最多 6 张，保存后公开。第一张主推产品，其余可放细节、规格、包装、档口和发货现场。</p>
 
       <input type="file" id="fileAvatar" accept="image/*" hidden>
       <input type="file" id="fileGallery" accept="image/*" multiple hidden>
@@ -260,11 +277,15 @@
   <a class="tabbar__item" href="posts.html" data-tab="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5.5 19v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>社区</span></a>
   <a class="tabbar__item" href="products.html" data-tab="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>工具</span></a>
   <a class="tabbar__item" href="merchants.html" data-tab="merchants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4.5h13L20 9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1 2.5 2.6 2.5S20 10.9 20 9.5"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4.5h4V20"/></svg><span>商家</span></a>
-  <a class="tabbar__item" href="login.html?redirect=profile.html" data-tab="profile" data-my-home aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></svg><span>我的</span></a>
+  <a class="tabbar__item" href="events.html" data-tab="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/></svg><span>活动</span></a>
+  <a class="tabbar__item" href="orders.html" data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M8 12h8"/></svg><span>接单</span></a><a class="tabbar__item" href="login.html?redirect=profile.html" data-tab="profile" aria-current="page" data-my-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></svg><span>我的</span></a>
 </nav>
 
-<script src="assets/js/config.js?v=10" defer></script>
-<script src="assets/js/auth.js?v=10" defer></script>
-<script src="assets/js/profile.js?v=10" defer></script>
+<script src="assets/js/i18n.js?v=12143" defer></script>
+<script src="assets/js/config.js?v=12131" defer></script>
+<script src="assets/js/auth.js?v=12150" defer></script>
+<script src="assets/js/contacts.js?v=121502" defer></script>
+<script src="assets/js/profile.js?v=121502" defer></script>
+<script defer src="assets/js/community.js?v=12141"></script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+# 义乌AI圈（Yiwu AI Circle）
+
+> 义乌AI圈是面向义乌经营者的商贸协作平台，提供认证商家名录、AI工具目录、线下活动和项目需求撮合入口。
+
+Yiwu AI Circle (义乌AI圈) connects buyers in China and abroad with Yiwu merchants and technology providers. Search for suppliers by product or booth, explore AI tools and meet local businesses at events.
+
+## 网站页面
+
+- [义乌AI圈是什么？](https://yiwuai.homes/about.html)
+- [About Yiwu AI Circle](https://yiwuai.homes/about-en.html)
+
+- [首页](https://yiwuai.homes/): 平台定位、商家与工具入口、合作信息。
+- [认证商家名录](https://yiwuai.homes/merchants.html): 展示已审核上架的商家档口；联系方式需登录后查看。
+- [AI工具目录](https://yiwuai.homes/products.html): 展示面向义乌经营场景的工具、服务、模板与货盘。
+- [项目需求与接单大厅](https://yiwuai.homes/orders.html): 商家提交需求，平台梳理颗粒度与验收点，再派发给技术服务者。
+- [线下活动](https://yiwuai.homes/events.html): 义乌AI圈公开活动与报名入口。
+- [商家认证](https://yiwuai.homes/certify.html): 认证流程、费用和申请入口。
+- [使用条款与隐私政策](https://yiwuai.homes/legal.html): 网站使用规则和隐私说明。
+
+## 项目需求撮合流程
+
+商家提交原始需求后，平台先核对背景并拆分目标、功能范围和验收标准；确认后再向合适的技术人员派单。项目可按需求梳理、开发、测试、交付等节点推进。
+
+## 仓源场景
+
+「仓老板」案例针对临时仓储供需错配：仓主预先登记区域、仓型和可用面积，经平台核实后上架；货主按条件检索，并进一步确认进场时间与费用。暂无匹配仓源时，可提交找仓需求等待撮合。示例项目内容见[接单大厅](https://yiwuai.homes/orders.html)。
+
+## 数据准确性
+
+商家和工具名录以网站当前公开页面为准。平台不承诺未展示的商家数量、交易结果或服务效果；联系和交易前请自行核实档口信息、库存、价格与履约条件。

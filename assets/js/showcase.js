@@ -24,16 +24,25 @@
 
   function fmtDate(v) {
     if (!v) return "时间待定";
-    var d = new Date(v);
+    var d = new Date(v + ":00Z");
     if (isNaN(d.getTime())) return "时间待定";
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日 周" + "日一二三四五六".charAt(d.getDay()) + " " +
-      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    if (window.YW && window.YW.i18n && window.YW.i18n.language() === "en") {
+      return new Intl.DateTimeFormat("en-US", {
+        month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit",
+        hourCycle: "h23", timeZone: "UTC"
+      }).format(d);
+    }
+    return (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日 周" + "日一二三四五六".charAt(d.getUTCDay()) + " " +
+      String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
   }
 
   /* ---------------- 活动卡片 ---------------- */
   function evCard(e, past) {
     /* 卡片上只放主办方和第一类组织单位（通常是赞助方），完整名单在报名页 */
     var groups = Array.isArray(e.orgs) ? e.orgs : [];
+    var title = e.title;
+    var subtitle = e.subtitle || "义乌AI圈 · 线下活动";
+    var place = e.place || "";
     var org = [];
     if (e.host) org.push("<b>主办</b>" + esc(e.host));
     var first = groups.filter(function (g) { return !/主办/.test(g.label); })[0];
@@ -43,14 +52,14 @@
       '<div class="evcard__media">' +
       (e.posterUrl
         ? '<img src="' + esc(e.posterUrl) + '" alt="" loading="lazy">'
-        : '<div class="evcard__cover"><b>' + esc(e.title) + "</b><span>" + esc(e.subtitle || "义乌AI圈 · 线下活动") + "</span></div>") +
+        : '<div class="evcard__cover"><b>' + esc(title) + "</b><span>" + esc(subtitle) + "</span></div>") +
       '<span class="evcard__state' + (state === "open" ? " evcard__state--open" : "") + '">' + (STATE[state] || "已结束") + "</span>" +
       "</div>" +
       '<div class="evcard__body">' +
       '<span class="evcard__date">' + esc(fmtDate(e.startAt)) + "</span>" +
-      "<h3>" + esc(e.title) + "</h3>" +
-      (e.subtitle ? '<p class="evcard__sub">' + esc(e.subtitle) + "</p>" : "") +
-      (e.place ? '<p class="evcard__place">' + PLACE_ICON + "<span>" + esc(e.place) + "</span></p>" : "") +
+      "<h3>" + esc(title) + "</h3>" +
+      (e.subtitle ? '<p class="evcard__sub">' + esc(subtitle) + "</p>" : "") +
+      (e.place ? '<p class="evcard__place">' + PLACE_ICON + "<span>" + esc(place) + "</span></p>" : "") +
       (org.length ? '<p class="evcard__orgs">' + org.join("　") + "</p>" : "") +
       '<span class="evcard__go">' + (GO[state] || GO.closed) + "</span>" +
       "</div></a>";
@@ -61,7 +70,7 @@
   var partnersSec = document.querySelector("[data-partners]");
 
   if (homeEvents || board) {
-    getJSON("/api/events").then(function (r) {
+    function paintEvents(r) {
       var upcoming = (r && r.upcoming) || [];
       var past = (r && r.past) || [];
       if (homeEvents) {
@@ -86,7 +95,10 @@
           old.closest(".evboard__sec").hidden = false;
         }
       }
-    });
+    }
+    function loadEvents() { getJSON("/api/events").then(paintEvents); }
+    loadEvents();
+    document.addEventListener("ywai:languagechange", loadEvents);
   }
 
   /* ---------------- 合作伙伴：两排左右滚动 ---------------- */

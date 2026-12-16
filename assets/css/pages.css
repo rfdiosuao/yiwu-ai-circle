@@ -69,6 +69,8 @@
   margin-left: 10px;
 }
 
+html[lang="en"] .hero__title .en { display: none; }
+
 .hero__seal {
   position: absolute;
   right: 6%;
@@ -264,6 +266,39 @@
   letter-spacing: -0.03em;
   margin: 16px 0 18px;
 }
+
+/* English seals: Latin words are wider than the Chinese glyphs the boxes were sized for. */
+html[lang="en"] .hero__seal {
+  width: auto;
+  min-width: 108px;
+  height: auto;
+  min-height: 72px;
+  padding: 10px 12px;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+}
+
+html[lang="en"] .stall-card__seal {
+  width: 68px;
+  height: 68px;
+  padding: 4px;
+  font-size: 10.5px;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+html[lang="en"] .stall-card--main h3 {
+  padding-right: 78px;
+}
+
+/* 义乌购店铺名录（导入数据集） */
+.yw-section { margin-top: 56px; margin-bottom: 80px; }
+.yw-head h2 { font-size: 28px; margin: 0 0 8px; }
+.yw-head p { color: var(--ink-70); margin: 0; }
+.yw-filter { margin: 20px 0 22px; }
+.yw-pager { display: flex; gap: 14px; align-items: center; justify-content: center; margin-top: 28px; }
+.yw-pager .btn[disabled] { opacity: 0.4; pointer-events: none; }
 
 .stall-card__specs { display: grid; gap: 0; margin: 0; }
 
@@ -1066,13 +1101,6 @@
 }
 .cmt-form input:focus { outline: none; border-color: var(--ink); }
 
-.load-more {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: center;
-  padding-top: 30px;
-}
-
 /* --------------------------------------------------------------------------
    PRODUCTS
    -------------------------------------------------------------------------- */
@@ -1099,7 +1127,9 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-40);
-  width: 46px;
+  width: max-content;
+  min-width: 46px;
+  white-space: nowrap;
   flex: 0 0 auto;
 }
 
@@ -1334,6 +1364,15 @@
   text-transform: uppercase;
 }
 
+/* 导入的义乌购卡片：铺位号可达二十余字，固定窄栏 + nowrap 会顶穿虚线压住店名 */
+.merchant--yw { grid-template-columns: minmax(142px, 176px) minmax(0, 1fr) auto; }
+.merchant--yw .merchant__stall { min-width: 0; }
+.merchant--yw .merchant__stall b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
 .merchant__main { min-width: 0; }
 .merchant__main h3 {
   font-size: 19px;
@@ -1382,14 +1421,6 @@
   border: 1px solid var(--teal);
   padding: 1px 5px;
   text-transform: uppercase;
-}
-
-.contact-mask {
-  font-family: var(--f-mono);
-  font-size: 15px;
-  letter-spacing: 0.12em;
-  filter: blur(4px);
-  user-select: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -2052,3 +2083,15 @@
   .cert__seal { width: 66px; height: 66px; font-size: 12px; right: 16px; top: 16px; }
 }
 
+
+/* Membership tier selector */
+.cert__plan-options { display: grid; gap: 9px; }
+.cert__plan { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.78); color: var(--ink); text-align: left; cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+.cert__plan:hover { transform: translateY(-1px); border-color: var(--red); }
+.cert__plan.is-selected { border-color: var(--red); background: #fff; box-shadow: 0 0 0 1px var(--red) inset; }
+.cert__plan:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.cert__plan > span { display: grid; gap: 4px; }
+.cert__plan b { font-size: 14px; }
+.cert__plan small { color: var(--ink-55); font-size: 11px; line-height: 1.45; }
+.cert__plan strong { white-space: nowrap; font: 600 18px/1 var(--f-serif); }
+.cert__plan strong small { display: inline; font: 11px var(--f-sans); }

@@ -19,6 +19,8 @@
   var SANS = U.SANS;
   var SERIF = U.SERIF;
   var font = U.font;
+  function english() { return !!(window.YW && window.YW.i18n && window.YW.i18n.language() === "en"); }
+  function localized(value) { return window.YW && window.YW.i18n ? window.YW.i18n.t(value) : value; }
 
   var W = 1080;
   var CX = W / 2;
@@ -601,6 +603,7 @@
 
   /* 板块标题：两头切角的发光底板 + 两侧渐隐线和斜杠 */
   function sectionTitle(ctx, text, y, dry) {
+    text = localized(text);
     var cy = y + 52;
     if (dry) return y + 132;
     ctx.save();
@@ -762,9 +765,9 @@
     y += 40;
     ctx.font = font(400, 38, SANS);
     ctx.fillStyle = C.sub;
-    spacedText(ctx, "尊敬的", CX, y, 12, "center");
+    spacedText(ctx, english() ? "Dear" : "尊敬的", CX, y, 12, "center");
     y += 116;
-    var who = d.name || d.company || "嘉宾";
+    var who = d.name || d.company || (english() ? "Guest" : "嘉宾");
     var fit = U.fitLine(ctx, who, IW, 100, 56, 800, SANS);
     ctx.save();
     ctx.font = font(800, fit.size, SANS);
@@ -845,6 +848,7 @@
 
   /* 组织单位：「指导单位：」后面每个单位一行 */
   function orgSection(ctx, rows, y, dry) {
+    rows = rows.map(function (r) { return [localized(r[0]), r[1]]; });
     ctx.font = font(700, 32, SANS);
     var labW = Math.min(260, Math.max.apply(null, rows.map(function (r) { return ctx.measureText(r[0] + "：").width; })));
     var nx = IL + labW + 6;
@@ -914,6 +918,7 @@
 
   /* 活动信息：时间、地点，前面带图标 */
   function infoSection(ctx, rows, y, dry) {
+    rows = rows.map(function (r) { return [r[0], localized(r[1]), r[2]]; });
     var lx = IL + 46;
     ctx.font = font(700, 32, SANS);
     var labW = Math.max.apply(null, rows.map(function (r) { return ctx.measureText(r[1]).width; }));
@@ -1113,24 +1118,24 @@
         cg.addColorStop(0, "#ffffff");
         cg.addColorStop(1, "#a9d8ff");
         ctx.fillStyle = cg;
-        spacedText(ctx, "席位有限", CX, y, 16, "center");
+        spacedText(ctx, english() ? "Limited seats" : "席位有限", CX, y, english() ? 4 : 16, "center");
         ctx.restore();
       }
       y += 58;
       ctx.font = font(500, 32, SANS);
       ctx.fillStyle = C.body;
-      ctx.fillText("会议总人数限定 " + d.capacity + " 人，额满即止", CX, y);
+      ctx.fillText(english() ? "Capacity: " + d.capacity + ". Registration closes when full." : "会议总人数限定 " + d.capacity + " 人，额满即止", CX, y);
       y += 40;
     }
     y += 34;
     ctx.font = font(600, 34, SANS);
     ctx.fillStyle = C.text;
-    ctx.fillText("请识别下方二维码进行报名", CX, y);
+    ctx.fillText(english() ? "Scan the QR code below to register" : "请识别下方二维码进行报名", CX, y);
     if (d.deadlineText) {
       y += 54;
       ctx.font = font(400, 28, SANS);
       ctx.fillStyle = C.sub;
-      ctx.fillText("报名截止时间：" + d.deadlineText, CX, y);
+      ctx.fillText((english() ? "Registration closes: " : "报名截止时间：") + d.deadlineText, CX, y);
     }
     y += 44;
     if (!dry) chevrons(ctx, CX, y);
@@ -1140,11 +1145,13 @@
     y += qs + 76;
     ctx.font = font(400, 26, SANS);
     ctx.fillStyle = C.dim;
-    ctx.fillText(d.poster ? "长按识别二维码 · 转发给同行一起来" : "长按识别二维码 · 邀请同行一起来", CX, y);
+    ctx.fillText(english()
+      ? (d.poster ? "Press and hold the QR code to share with a colleague" : "Press and hold the QR code to invite a colleague")
+      : (d.poster ? "长按识别二维码 · 转发给同行一起来" : "长按识别二维码 · 邀请同行一起来"), CX, y);
     if (d.contact) {
       y += 70;
       ctx.font = font(600, 32, SANS);
-      var label = "报名咨询：" + d.contact;
+      var label = (english() ? "Registration contact: " : "报名咨询：") + d.contact;
       var fit = U.fitLine(ctx, label, IW - 50, 32, 24, 600, SANS);
       ctx.font = font(600, fit.size, SANS);
       var tw = ctx.measureText(fit.text).width;
@@ -1168,7 +1175,8 @@
       panel(ctx, PL, y, PW, h);
       ctx.save();
       ctx.font = font(800, 32, SANS);
-      var tw = textWidth(ctx, "温馨提示", 8) + 84;
+      var noticeLabel = localized("温馨提示");
+      var tw = textWidth(ctx, noticeLabel, english() ? 2 : 8) + 84;
       U.roundRect(ctx, CX - tw / 2, y - 30, tw, 60, 30);
       var g = ctx.createLinearGradient(CX - tw / 2, 0, CX + tw / 2, 0);
       g.addColorStop(0, "#2a5cf0");
@@ -1183,7 +1191,7 @@
       ctx.stroke();
       ctx.fillStyle = "#ffffff";
       ctx.textBaseline = "middle";
-      spacedText(ctx, "温馨提示", CX, y + 1, 8, "center");
+      spacedText(ctx, noticeLabel, CX, y + 1, english() ? 2 : 8, "center");
       ctx.restore();
     }
     ctx.font = font(400, 30, SANS);
@@ -1197,9 +1205,11 @@
   /* 落款：右对齐的落款单位 + 日期（后台没填落款时写「主办方  敬邀」，没填日期用生成当天） */
   function signature(ctx, d, y) {
     var today = new Date();
-    var date = d.signDate || (today.getFullYear() + "年" + (today.getMonth() + 1) + "月" + today.getDate() + "日");
+    var date = d.signDate || (english()
+      ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Shanghai" }).format(today)
+      : (today.getFullYear() + "年" + (today.getMonth() + 1) + "月" + today.getDate() + "日"));
     var host = String(d.host || "").trim();
-    var text = d.signature || (host ? host + "  敬邀" : "敬邀");
+    var text = d.signature || (english() ? (host ? "Cordially invited by " + host : "Cordially invited") : (host ? host + "  敬邀" : "敬邀"));
     ctx.textAlign = "right";
     ctx.textBaseline = "alphabetic";
     var sig = U.fitLine(ctx, text, IW, 36, 26, 700, SANS);
@@ -1223,7 +1233,7 @@
     var size = 168;
     y += size;
     if (!dry) {
-      artText(ctx, "邀请函", CX, y, size, 26);
+      artText(ctx, english() ? "INVITATION" : "邀请函", CX, y, english() ? 4 : 26);
       hline(ctx, PL, CX - 300, y - size * 0.36, "98, 214, 255", 0.9, 2);
       hline(ctx, CX + 300, PR, y - size * 0.36, "98, 214, 255", 0.9, 2);
       ctx.fillStyle = C.amber;
@@ -1334,11 +1344,11 @@
       ctx.shadowColor = "rgba(80, 170, 255, 0.8)";
       ctx.shadowBlur = 12;
       ctx.fillStyle = "#ffffff";
-      ctx.fillText("义乌", PR, top + 96);
+      ctx.fillText(localized("义乌"), PR, top + 96);
       ctx.shadowBlur = 0;
       ctx.font = font(500, 21, SANS);
       ctx.fillStyle = "rgba(200, 225, 255, 0.85)";
-      spacedText(ctx, "让世界更近", PR, top + 126, 3, "right");
+      spacedText(ctx, localized("让世界更近"), PR, top + 126, english() ? 2 : 3, "right");
       ctx.restore();
     }
     return top + r * 2 + 40;

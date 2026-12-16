@@ -251,6 +251,11 @@
   }
 
   function defaultMessage(d) {
+    if (window.YW && window.YW.i18n && window.YW.i18n.language() === "en") {
+      var enSub = String(d.subtitle || "").trim().replace(/[.!?,;:\s]+$/, "");
+      return "You are warmly invited to “" + d.title + ".”" + (enSub ? " " + enSub + "." : "") +
+        " Join Yiwu business leaders to explore new opportunities in the age of AI.";
+    }
     var sub = String(d.subtitle || "").trim().replace(/[。．.！!，,；;、\s]+$/, "");
     return "诚挚邀请您莅临「" + d.title + "」。" + (sub ? sub + "。" : "") +
       "届时与义乌同行共聚一堂，共话 AI 时代的生意新机会，敬请拨冗光临。";
@@ -525,7 +530,8 @@
     ctx.shadowColor = t.textShadow;
     ctx.shadowBlur = 36;
     ctx.fillStyle = goldFill(ctx, y - 136, y + 12);
-    spaced(ctx, "邀请函", CX, y, 40, "center");
+    spaced(ctx, window.YW && window.YW.i18n && window.YW.i18n.language() === "en" ? "Your Invitation" : "邀请函", CX, y,
+      window.YW && window.YW.i18n && window.YW.i18n.language() === "en" ? 8 : 40, "center");
     ctx.restore();
     y += 64;
     divider(ctx, y, 250);
@@ -533,7 +539,7 @@
 
     ctx.font = font(400, 38, SERIF);
     ctx.fillStyle = t.sub;
-    spaced(ctx, "尊敬的", CX, y, 12, "center");
+    spaced(ctx, window.YW && window.YW.i18n && window.YW.i18n.language() === "en" ? "Dear" : "尊敬的", CX, y, 12, "center");
     y += 116;
 
     var who = d.name || d.company || d.greeting || "嘉宾";
@@ -578,9 +584,10 @@
 
     /* 时间地点 */
     var rows = [];
-    if (d.message) rows.push(["活动", d.title]);
-    if (d.timeText) rows.push(["时间", d.timeText]);
-    if (d.place) rows.push(["地点", d.place]);
+    var en = window.YW && window.YW.i18n && window.YW.i18n.language() === "en";
+    if (d.message) rows.push([en ? "Event" : "活动", d.title]);
+    if (d.timeText) rows.push([en ? "Date & time" : "时间", d.timeText]);
+    if (d.place) rows.push([en ? "Location" : "地点", d.place]);
     if (rows.length) {
       var labelW = 150;
       ctx.font = font(500, 36, SANS);
@@ -614,7 +621,7 @@
       ctx.textAlign = "center";
       ctx.font = font(600, 26, SANS);
       ctx.fillStyle = t.gold;
-      spaced(ctx, "联合呈现", CX, y, 14, "center");
+      spaced(ctx, en ? "Presented by" : "联合呈现", CX, y, en ? 3 : 14, "center");
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = goldLine(ctx, L, CX - 90, 0.8);
       ctx.beginPath(); ctx.moveTo(L + 40, y - 9); ctx.lineTo(CX - 96, y - 9); ctx.stroke();
@@ -645,13 +652,13 @@
     var host = String(d.host || "").trim();
     ctx.textAlign = "right";
     var sigR = R - 138;
-    var sig = fitLine(ctx, d.signature || (host ? host + "  敬邀" : "敬邀"), sigR - L - 40, 44, 26, 700, SERIF);
+    var sig = fitLine(ctx, d.signature || (en ? (host ? "Cordially invited by " + host : "Cordially invited") : (host ? host + "  敬邀" : "敬邀")), sigR - L - 40, 44, 26, 700, SERIF);
     ctx.font = font(700, sig.size, SERIF);
     ctx.fillStyle = goldFill(ctx, y - sig.size, y + 8);
     ctx.fillText(sig.text, sigR, y);
     ctx.font = font(400, 30, SERIF);
     ctx.fillStyle = t.sub;
-    ctx.fillText(d.signDate || cnDate(new Date()), sigR, y + 58);
+    ctx.fillText(d.signDate || (en ? new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(new Date()) : cnDate(new Date())), sigR, y + 58);
     seal(ctx, t, R - 44, y + 8, 116);
     y += 150;
 
@@ -666,11 +673,11 @@
     ctx.textAlign = "left";
     ctx.font = font(800, 46, SERIF);
     ctx.fillStyle = goldFill(ctx, y + 40, y + 96);
-    ctx.fillText("扫码报名", tx, y + 92);
+    ctx.fillText(en ? "Scan to register" : "扫码报名", tx, y + 92);
     ctx.font = font(400, 30, SANS);
     ctx.fillStyle = t.sub;
-    ctx.fillText("长按识别二维码", tx, y + 148);
-    ctx.fillText("邀请同行一起来", tx, y + 194);
+    ctx.fillText(en ? "Press and hold to scan" : "长按识别二维码", tx, y + 148);
+    ctx.fillText(en ? "Invite a colleague" : "邀请同行一起来", tx, y + 194);
     y += qs + 120;
     return y;
   }
@@ -685,6 +692,9 @@
     if (!v) return "";
     var d = new Date(v);
     if (isNaN(d.getTime())) return "";
+    if (window.YW && window.YW.i18n && window.YW.i18n.language() === "en") {
+      return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Shanghai" }).format(d);
+    }
     return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日（周" + "日一二三四五六".charAt(d.getDay()) + "）" +
       pad2(d.getHours()) + ":" + pad2(d.getMinutes());
   }
@@ -696,12 +706,16 @@
     var b = new Date(end);
     if (isNaN(b.getTime()) || b <= a) return text;
     var hm = pad2(b.getHours()) + ":" + pad2(b.getMinutes());
-    return text + (a.toDateString() === b.toDateString() ? "-" + hm : " 至 " + fmtLong(end).replace(/^\d+年/, ""));
+    return text + (a.toDateString() === b.toDateString() ? "-" + hm :
+      (window.YW && window.YW.i18n && window.YW.i18n.language() === "en" ? " to " : " 至 ") + fmtLong(end).replace(/^\d+年/, ""));
   }
 
   /* 落款日期：2026-11-27 → 2026年11月27日 */
   function fmtDate(v) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || "");
+    if (m && window.YW && window.YW.i18n && window.YW.i18n.language() === "en") {
+      return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(v + "T12:00:00Z"));
+    }
     return m ? Number(m[1]) + "年" + Number(m[2]) + "月" + Number(m[3]) + "日" : "";
   }
 
@@ -712,33 +726,44 @@
   function fromEvent(ev, mode) {
     var poster = mode === "poster";
     var inv = ev.invite || { style: "tech", message: "" };
+    var i18n = window.YW && window.YW.i18n;
+    var t = i18n ? i18n.t : function (value) { return value; };
+    function localizeRows(rows) {
+      return (Array.isArray(rows) ? rows : []).map(function (row) {
+        var copy = Object.assign({}, row);
+        ["label", "title", "item", "speaker", "role", "desc", "description"].forEach(function (key) {
+          if (typeof copy[key] === "string") copy[key] = t(copy[key]);
+        });
+        return copy;
+      });
+    }
     return {
       style: poster ? "tech" : (inv.style || "tech"),
       poster: poster,
-      greeting: poster ? "" : (inv.greeting || "各位嘉宾"),
-      signature: inv.signature || "",
+      greeting: poster ? "" : t(inv.greeting || "各位嘉宾"),
+      signature: t(inv.signature || ""),
       signDate: fmtDate(inv.date),
-      message: poster ? "" : (inv.message || ""),
+      message: poster ? "" : t(inv.message || ""),
       qr: ev.qr,
       name: "",
       company: "",
-      title: ev.title,
-      subtitle: ev.subtitle,
-      intro: ev.intro,
+      title: t(ev.title),
+      subtitle: t(ev.subtitle || ""),
+      intro: t(ev.intro || ""),
       timeText: withEnd(fmtLong(ev.startAt), ev.startAt, ev.endAt),
       deadlineText: fmtLong(ev.deadline),
-      place: ev.place,
-      host: ev.host,
-      orgs: ev.orgs,
-      agenda: ev.agenda,
-      talks: ev.talks,
-      notice: ev.notice,
+      place: t(ev.place || ""),
+      host: t(ev.host || ""),
+      orgs: (Array.isArray(ev.orgs) ? ev.orgs : []).map(function (g) { return { label: t(g.label || ""), names: (g.names || []).map(t) }; }),
+      agenda: localizeRows(ev.agenda),
+      talks: localizeRows(ev.talks),
+      notice: t(ev.notice || ""),
       posterUrl: ev.posterUrl,
       visualUrl: ev.visualUrl,
       visualAt: ev.visualAt,
       logoUrls: ev.logoUrls || [],
       contact: ev.contact,
-      slogan: ev.slogan,
+      slogan: t(ev.slogan || ""),
       capacity: ev.capacity
     };
   }

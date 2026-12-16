@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec">
+<title>义乌项目需求与接单大厅 | 义乌AI圈</title>
+<meta name="description" content="在义乌AI圈提交项目需求、申请接单、查看项目进度。">
+<link rel="stylesheet" href="assets/css/styles.css?v=25">
+<link rel="stylesheet" href="assets/css/pages.css?v=25">
+<link rel="stylesheet" href="assets/css/auth.css?v=25">
+<link rel="stylesheet" href="assets/css/orders.css?v=2">
+<link rel="stylesheet" href="assets/css/refresh.css?v=25">
+<link rel="stylesheet" href="assets/css/mobile.css?v=25">
+<link rel="canonical" href="https://yiwuai.homes/orders.html">
+<meta property="og:url" content="https://yiwuai.homes/orders.html"><meta property="og:title" content="义乌项目需求与接单大厅 | 义乌AI圈">
+<link rel="stylesheet" href="assets/css/navigation1214.css?v=1214">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" type="image/x-icon">
+<link rel="icon" href="/assets/img/logo-icon.png" sizes="128x128" type="image/png">
+<style>.orders-head-actions{flex-wrap:wrap}html[lang^=en] .orders-head-actions [lang=zh],html:not([lang^=en]) .orders-head-actions [lang=en]{display:none}</style><script src="/assets/js/order-zip.js?v=121602" defer></script>
+<style>
+.bundle-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:14px 0;overflow-wrap:anywhere}
+.bundle-row input{max-width:100%;min-width:0;font-size:14px}
+.bundle-row a{color:#086957;text-decoration:underline;font-weight:600}
+.bundle-row button{cursor:pointer}
+.bundle-row label{max-width:100%}
+.orders-form #commitBox input{width:18px;height:18px;vertical-align:middle}
+</style></head>
+<body data-page="orders" class="has-tabbar">
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="masthead">
+  <div class="wrap masthead__inner">
+    <a class="brand" href="index.html" aria-label="义乌AI圈首页"><img class="brand__logo" src="assets/img/logo.png?v=2" alt="义乌AI圈"></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="index.html" data-nav="home"><i>01</i>首页</a>
+      <a href="posts.html" data-nav="posts"><i>02</i>社区</a>
+      <a href="products.html" data-nav="products"><i>03</i>AI 工具</a>
+      <a href="merchants.html" data-nav="merchants"><i>04</i>商家</a>
+      <a href="events.html" data-nav="events"><i>05</i>活动</a>
+      <a href="orders.html" data-nav="orders"><i>06</i>接单</a>
+    </nav>
+    <div class="head-actions">
+      <a class="btn btn--sm btn--ink" href="login.html?redirect=orders.html" data-auth-entry>登录 / 入场</a>
+      <div class="user-menu" data-user-menu hidden>
+        <button class="user-menu__btn" type="button" data-user-toggle aria-expanded="false" aria-haspopup="menu"><span class="avatar avatar--sm" data-user-avatar>义</span><span class="user-menu__name" data-user-name>圈友</span></button>
+        <div class="user-menu__panel" role="menu"><div class="user-menu__head"><strong data-user-name>圈友</strong><span data-user-phone></span></div>
+          <a href="profile.html" data-my-home role="menuitem">我的主页 <span class="mono">→</span></a>
+          <a href="orders.html#my-orders" role="menuitem">我的接单 <span class="mono">→</span></a>
+          <button type="button" class="is-danger" data-logout role="menuitem">退出登录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="page-head">
+    <span class="page-head__bg" aria-hidden="true">单</span>
+    <div class="wrap page-head__inner">
+    <div><div class="sec-head__idx mono"><b>06</b><span>接单 · 项目对接</span></div><h1>接单大厅</h1><p class="page-head__sub">商家提需求，平台梳理后派单，双方随时查看进度。</p></div>
+      <div class="orders-head-actions"><a class="btn btn--ink" href="#jobs">查看订单 ↓</a><button class="btn btn--red" type="button" data-publish hidden>提交项目需求 <span class="arrow">→</span></button><a class="btn btn--ghost" href="certify.html" data-cert-link hidden>认证后提交需求</a><a class="btn btn--ghost" href="admin.html#/dispatch"><span lang="zh">站长派单</span><span lang="en">Admin dispatch</span></a></div>
+    </div>
+  </section>
+
+  <section class="wrap project-showcase" aria-labelledby="projectShowcaseTitle">
+    <div class="project-showcase__head">
+      <div><p class="orders-kicker">PROJECTS</p><h2 id="projectShowcaseTitle">项目案例</h2></div>
+      <a class="btn btn--ghost" href="certify.html">申请商家认证 <span class="arrow">→</span></a>
+    </div>
+    <div class="project-showcase__grid">
+      <article class="project-case">
+        <div class="project-case__top"><span>供需撮合 · 仓源大厅</span><span class="project-case__state">测试收尾 · 4 / 5</span></div>
+        <h3>仓老板</h3>
+        <p class="project-case__pain">整车货后天就到，自己的仓却满了。货主要赶着找临时仓，仓主的空置面积和进车条件却还停在熟人电话里。</p>
+        <div class="project-case__solution"><b>两端提前对上条件</b><span>仓主登记区域、仓型、可用面积 → 平台核实上架 → 货主按条件筛选；暂无匹配就提交找仓需求。</span></div>
+        <ol class="project-steps" aria-label="仓老板项目进度">
+          <li class="is-done">需求梳理</li><li class="is-done">供需字段确认</li><li class="is-done">大厅与审核</li><li class="is-current" aria-current="step">测试收尾</li><li>上线复盘</li>
+        </ol>
+        <p class="project-case__note">例如筛出“稠江 · 平层仓 · 500–1000㎡”，再核实进场时间和费用；供需登记需有效会员，仓源经管理员核实后上架。</p>
+      </article>
+      <article class="project-case">
+        <div class="project-case__top"><span>小程序案例 · 库存数字化</span><span class="project-case__state project-case__state--warm">需求细化 · 2 / 5</span></div>
+        <h3>余氏库存管理</h3>
+        <p class="project-case__pain">仓里有货，却没一份沉淀下来的数字清单。客户问价时，老板得挨个找、反复问，数量也说不准。</p>
+        <div class="project-case__solution"><b>计划解决</b><span>拍照识图辅助录入，确认后生成库存统计和可外发清单。</span></div>
+        <ol class="project-steps" aria-label="余氏库存管理项目进度">
+          <li class="is-done">需求提交</li><li class="is-current" aria-current="step">需求细化</li><li>确认派单</li><li>开发测试</li><li>验收交付</li>
+        </ol>
+        <p class="project-case__note">先把“拍几张照片登记完”拆成识别字段、人工确认、数量统计和分享清单，再交给技术人员实现。</p>
+      </article>
+    </div>
+    <div class="project-flow" aria-label="项目需求对接流程"><b>需求对接流程</b><span>商家提交</span><i>→</i><span>后台细化</span><i>→</i><span>技术派单</span><i>→</i><span>测试验收</span><i>→</i><span>持续迭代</span></div>
+    <p class="project-showcase__foot">需求范围和报价会先沟通确认；后续可按实际使用反馈继续迭代。</p>
+  </section>
+
+  <section id="jobs" class="wrap orders-layout" aria-label="接单大厅">
+    <div class="orders-toolbar">
+      <div class="orders-tabs" role="tablist" aria-label="订单列表">
+        <button type="button" role="tab" aria-selected="true" data-view="board">待接派单</button>
+        <button type="button" role="tab" aria-selected="false" data-view="mine">我的进度</button>
+      </div>
+      <label class="orders-search"><span class="sr-only">搜索订单</span><input type="search" placeholder="搜订单、类目、区域" data-search><button type="button" data-search-btn aria-label="搜索">⌕</button></label>
+    </div>
+    <div class="orders-categories" role="group" aria-label="订单类型">
+      <button type="button" class="is-on" aria-pressed="true" data-category="all">全部</button>
+      <button type="button" aria-pressed="false" data-category="软件开发">软件开发</button>
+      <button type="button" aria-pressed="false" data-category="采购供货">采购供货</button>
+      <button type="button" aria-pressed="false" data-category="加工生产">加工生产</button>
+      <button type="button" aria-pressed="false" data-category="物流仓储">物流仓储</button>
+      <button type="button" aria-pressed="false" data-category="设计拍摄">设计拍摄</button>
+      <button type="button" aria-pressed="false" data-category="运营推广">运营推广</button>
+      <button type="button" aria-pressed="false" data-category="其他">其他</button>
+    </div>
+    <div class="orders-list" data-orders-list aria-live="polite"><div class="orders-empty">正在加载任务…</div></div>
+    <div class="orders-list" data-mine-list hidden></div>
+  </section>
+</main>
+
+<div class="orders-modal" data-publish-modal hidden>
+  <div class="orders-modal__shade" data-close-modal></div>
+  <section class="orders-modal__panel" role="dialog" aria-modal="true" aria-labelledby="publish-title">
+    <button type="button" class="orders-modal__close" aria-label="关闭" data-close-modal>×</button>
+    <p class="orders-kicker">VERIFIED MERCHANT</p><h2 id="publish-title">提交项目需求</h2>
+    <p class="orders-modal__note">先按你的话描述问题即可。后台会联系你梳理范围、报价和验收点，再派给技术人员。</p>
+    <form class="orders-form" data-publish-form>
+      <label>项目 / 问题<input name="title" maxlength="100" required placeholder="例如：仓库库存太乱，想拍照登记"></label>
+      <label>需求类型<select name="category"><option value="其他">请选择（可后续再定）</option><option>软件开发</option><option>采购供货</option><option>加工生产</option><option>物流仓储</option><option>设计拍摄</option><option>运营推广</option><option>其他</option></select></label>
+      <label>现在遇到什么问题？<textarea name="description" rows="4" maxlength="3000" required placeholder="不用写得很专业，说说现在怎么做、哪里最麻烦就行"></textarea></label>
+      <label>希望改善成什么样？<textarea name="expected" rows="2" maxlength="1000" placeholder="比如：拍照登记后能查库存，还能发清单给客户（选填）"></textarea></label>
+      <div class="orders-form__row"><label>预期预算<input name="budget" maxlength="100" placeholder="可先不填，沟通后确认"></label><label>期望时间<input name="timeline" maxlength="100" placeholder="例如：希望一个月内有初版（选填）"></label></div>
+      <p class="orders-form__error" data-publish-error role="alert"></p>
+      <button class="btn btn--red" type="submit">提交给后台梳理 <span class="arrow">→</span></button>
+    </form>
+  </section>
+</div>
+
+<div class="orders-modal" data-apply-modal hidden>
+  <div class="orders-modal__shade" data-close-modal></div>
+  <section class="orders-modal__panel orders-modal__panel--narrow" role="dialog" aria-modal="true" aria-labelledby="apply-title">
+    <button type="button" class="orders-modal__close" aria-label="关闭" data-close-modal>×</button>
+    <p class="orders-kicker">TAKE THIS ORDER</p><h2 id="apply-title">申请接单</h2>
+    <p class="orders-modal__note" data-apply-order-title></p>
+    <form class="orders-form" data-apply-form>
+      <label>联系方式<input name="contact" maxlength="80" required placeholder="电话、微信或其他联系方式"></label>
+      <label>接单说明<textarea name="note" rows="3" maxlength="500" placeholder="简单介绍经验或交付方案（选填）"></textarea></label>
+      <label id="commitBox" hidden><span><input type="checkbox" name="commit" value="yes"> 我确认独自接单并按约交付，抢单后不可自行退出。</span></label><p class="orders-form__error" data-apply-error role="alert"></p>
+      <button class="btn btn--red" type="submit">提交申请</button>
+    </form>
+  </section>
+</div>
+
+<nav class="tabbar" aria-label="底部导航">
+  <a class="tabbar__item" href="index.html" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span>首页</span></a>
+  <a class="tabbar__item" href="posts.html" data-tab="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5.5 19v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>社区</span></a>
+  <a class="tabbar__item" href="products.html" data-tab="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>工具</span></a>
+  <a class="tabbar__item" href="merchants.html" data-tab="merchants"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4.5h13L20 9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1 2.5 2.6 2.5S20 10.9 20 9.5"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4.5h4V20"/></svg><span>商家</span></a>
+  <a class="tabbar__item" href="events.html" data-tab="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/></svg><span>活动</span></a>
+  <a class="tabbar__item" href="orders.html" data-tab="orders" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M8 12h8"/></svg><span>接单</span></a><a class="tabbar__item" href="login.html?redirect=profile.html" data-tab="profile" data-my-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></svg><span>我的</span></a>
+</nav>
+
+<script src="assets/js/i18n.js?v=12142" defer></script>
+<script src="assets/js/config.js?v=12131" defer></script>
+<script src="assets/js/auth.js?v=12150" defer></script>
+<script src="assets/js/site.js?v=12141" defer></script>
+<script src="assets/js/orders.js?v=121602" defer></script>
+</body>
+</html>

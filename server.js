@@ -13,12 +13,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const net = require("node:net");
+const { createAliyunSms } = require("./lib/aliyun-sms");
 const { validAdminDoc, validMerchant } = require("./lib/admin-document");
 const installEvents = require("./lib/events");
 const installPartners = require("./lib/partners");
+const installOrders = require("./lib/orders");
 const { createMailer } = require("./lib/mailer");
 const { createStore } = require("./lib/store");
 const adminSeed = require("./lib/admin-seed");
+const { loadDirectory } = require("./lib/yiwugo");
 
 /* ------------------------------------------------------------------ 配置 */
 
@@ -67,11 +70,23 @@ const DATA_DIR = path.resolve(conf("DATA_DIR") || path.join(__dirname, "data"));
 
 const WAG_BASE_URL = (conf("WAG_BASE_URL") || "https://pay.watcha.cn").replace(/\/+$/, "");
 const WAG_API_KEY = conf("WAG_API_KEY").trim();
-const WAG_ENTITLEMENT_ID = conf("WAG_ENTITLEMENT_ID").trim();
-const CERT_PRICE = (conf("CERT_PRICE") || "99").trim();
+const WAG_ENTITLEMENT_ID = (conf("WAG_BASIC_ENTITLEMENT_ID") || conf("WAG_ENTITLEMENT_ID") || "ent_01m9m4x4349v5djm4zec6qtjaf").trim();
+const WAG_PREMIUM_ENTITLEMENT_ID = (conf("WAG_PREMIUM_ENTITLEMENT_ID") || "ent_01m9m50xz0gxbfhpxy6py39zch").trim();
+const CERT_PLANS = {
+  basic: { id: "basic", name: "基础会员", price: "199", durationLabel: "1 个月", entitlementId: WAG_ENTITLEMENT_ID },
+  premium: { id: "premium", name: "高级会员", price: "999", durationLabel: "1 个月", entitlementId: WAG_PREMIUM_ENTITLEMENT_ID }
+};
+const CERT_PRICE = CERT_PLANS.basic.price;
 
 const store = createStore(DATA_DIR);
 const db = function () { return store.data; };
+const yiwugoDirectory = loadDirectory(DATA_DIR);
+function persistYiwugoWeights() {
+  const file = path.join(DATA_DIR, "yiwugo-weights.json");
+  const tmp = file + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(yiwugoDirectory.weightsMap()));
+  fs.renameSync(tmp, file);
+}
 
 /* 会话密钥：未配置时生成一次并写入数据目录，保证重启后登录态仍有效。 */
 const SESSION_SECRET_CONFIGURED = Boolean(conf("SESSION_SECRET"));
@@ -99,11 +114,37 @@ const COOKIE_SECURE = conf("COOKIE_SECURE") || (IS_PRODUCTION ? "1" : "");
 /* api：真实短信；demo：本地演示（验证码显示在页面上，生产环境禁止）；off：暂不开放会员登录（还没开通短信时上线用） */
 const SMS_MODE = (conf("SMS_MODE") || (IS_PRODUCTION ? "api" : "demo")).toLowerCase();
 const DEMO_CODE = conf("DEMO_CODE");
+const SMS_PROVIDER = (conf("SMS_PROVIDER") || "http").toLowerCase();
 const SMS_SEND_URL = conf("SMS_SEND_URL").trim();
 const SMS_VERIFY_URL = conf("SMS_VERIFY_URL").trim();
+const SMS_ALIYUN_ACCESS_KEY_ID = conf("ALIBABA_CLOUD_ACCESS_KEY_ID").trim();
+const SMS_ALIYUN_ACCESS_KEY_SECRET = conf("ALIBABA_CLOUD_ACCESS_KEY_SECRET").trim();
+const SMS_ALIYUN_SIGN_NAME = conf("SMS_SIGN_NAME").trim();
+const SMS_ALIYUN_TEMPLATE_CODE = conf("SMS_TEMPLATE_CODE").trim();
+const SMS_ALIYUN_SCHEME_NAME = conf("SMS_SCHEME_NAME").trim();
+const SMS_ALIYUN_CONFIGURED = Boolean(SMS_ALIYUN_ACCESS_KEY_ID && SMS_ALIYUN_ACCESS_KEY_SECRET && SMS_ALIYUN_SIGN_NAME && SMS_ALIYUN_TEMPLATE_CODE);
+const aliyunSms = SMS_MODE === "api" && SMS_PROVIDER === "aliyun" && SMS_ALIYUN_CONFIGURED
+  ? createAliyunSms({
+      accessKeyId: SMS_ALIYUN_ACCESS_KEY_ID,
+      accessKeySecret: SMS_ALIYUN_ACCESS_KEY_SECRET,
+      signName: SMS_ALIYUN_SIGN_NAME,
+      templateCode: SMS_ALIYUN_TEMPLATE_CODE,
+      schemeName: SMS_ALIYUN_SCHEME_NAME
+    })
+  : null;
 
-/* 对外访问地址（二维码里的链接用它）；不填则按请求的 Host 推断 */
-const PUBLIC_URL = conf("PUBLIC_URL").trim().replace(/\/+$/, "");
+/* 生产的活动链接、二维码和邮件链接统一使用配置的站点源。 */
+const PUBLIC_URL_SETTING = conf("PUBLIC_URL").trim();
+function siteOrigin(value) {
+  if (!/^https?:\/\//i.test(value) || value.length > 300) return "";
+  try {
+    const url = new URL(value);
+    return url.pathname === "/" && !url.username && !url.password && !url.search && !url.hash ? url.origin : "";
+  } catch {
+    return "";
+  }
+}
+const PUBLIC_URL = siteOrigin(PUBLIC_URL_SETTING);
 
 /* 发邮件（报名后把邀请函发到报名人邮箱）；不配 SMTP_HOST 就不发 */
 const mailer = createMailer({
@@ -126,11 +167,12 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
+  ".xml": "application/xml; charset=utf-8",
   ".txt": "text/plain; charset=utf-8"
 };
 
 /* 只对外暴露页面与 assets/，防止 server.js、data/、secrets.json 被直接下载。 */
-const STATIC_ALLOW = /^\/(?:[A-Za-z0-9_-]+\.html|favicon\.ico|robots\.txt|assets\/[A-Za-z0-9_./-]+)$/;
+const STATIC_ALLOW = /^\/(?:[A-Za-z0-9_-]+\.html|favicon\.ico|robots\.txt|llms\.txt|sitemap\.xml|assets\/[A-Za-z0-9_./-]+)$/;
 
 /* ------------------------------------------------------------------ 工具 */
 
@@ -278,7 +320,8 @@ function toneFor(phone) {
 }
 
 function str(v, max) {
-  return String(v == null ? "" : v).trim().slice(0, max);
+  const s = String(v == null ? "" : v).trim();
+  return [...s].slice(0, max).join("");
 }
 
 function clientIp(req, requireForwarded = false) {
@@ -315,6 +358,7 @@ setInterval(function () {
   const now = Date.now();
   adminSessions.forEach((expires, id) => { if (expires <= now) adminSessions.delete(id); });
   otps.forEach((entry, phone) => { if (entry.exp <= now) otps.delete(phone); });
+  emailOtps.forEach((entry, email) => { if (entry.exp <= now) emailOtps.delete(email); });
   hits.forEach(function (list, key) {
     if (!list.length || now - list[list.length - 1] > 3600e3) hits.delete(key);
   });
@@ -322,6 +366,27 @@ setInterval(function () {
 
 /* ------------------------------------------------------------------ 用户 */
 
+const founderId="u_46bc2a441869f0fdea59636c";
+const publicNumbers=new Map();
+function assignNumber(uid){
+  if(publicNumbers.has(uid))return publicNumbers.get(uid);
+  const registry=db().publicNumbers;
+  let number="10001";
+  if(uid!==founderId){
+    do {number=String(crypto.randomInt(10000000,100000000));} while(registry[number]);
+  }
+  if(registry[number] && registry[number]!==uid)throw Error("Public number conflict");
+  registry[number]=uid;
+  publicNumbers.set(uid,number);
+  return number;
+}
+function initNumbers(){
+  db().publicNumbers ||= {};
+  for(const [number,uid] of Object.entries(db().publicNumbers))publicNumbers.set(uid,number);
+  const count=publicNumbers.size;
+  for(const uid of Object.keys(db().users))assignNumber(uid);
+  if(publicNumbers.size!==count)store.flushSync();
+}
 function ensureUser(phone) {
   const id = userIdFor(phone);
   const users = db().users;
@@ -337,17 +402,26 @@ function ensureUser(phone) {
       updatedAt: Date.now(),
       onboarded: false
     };
+    assignNumber(id);
     isNew = true;
     store.save();
   }
   return { user: users[id], isNew: isNew };
 }
 
+function avatarKey(uid) {
+  const image=db().profiles[uid]?.avatar;
+  if (!image || !DATA_IMG.test(image)) return "";
+  return crypto.createHash("sha256").update(uid).update(image).digest("hex").slice(0,24);
+}
 function publicMe(u) {
+
   return {
     userId: u.id,
+    avatarKey: avatarKey(u.id),
     phone: maskPhone(u.phone),
     mobile: u.phone,
+    email: u.email || "",
     nickname: u.nickname,
     tone: u.tone || 1,
     hasPassword: Boolean(u.pwHash),
@@ -356,20 +430,55 @@ function publicMe(u) {
   };
 }
 
+const EMAIL_RE = /^[^\s@<>()",;:\\]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,24}$/;
+function normalizeEmail(v) { return String(v == null ? "" : v).trim().toLowerCase().slice(0, 254); }
+function isValidEmail(email) { return EMAIL_RE.test(email); }
+function userIdForEmail(email) {
+  return "u_" + crypto.createHash("sha256").update("ywai-email:" + email).digest("hex").slice(0, 24);
+}
+function ensureEmailUser(email) {
+  const id = userIdForEmail(email);
+  const users = db().users;
+  let isNew = false;
+  if (!users[id]) {
+    const local = email.split("@")[0].replace(/[^\w.-]/g, "").slice(0, 20);
+    users[id] = {
+      id: id,
+      phone: "",
+      email: email,
+      nickname: local || "义乌新朋友",
+      tone: toneFor(email),
+      pwHash: "",
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      onboarded: false
+    };
+    assignNumber(id);
+    isNew = true;
+    store.save();
+  }
+  return { user: users[id], isNew: isNew };
+}
+
 function currentUser(req) {
   const data = unsign(parseCookies(req)[COOKIE_NAME], SESSION_TTL_SECONDS);
-  if (!data || !data.p || !isValidPhone(data.p)) return null;
-  const user = db().users[userIdFor(data.p)];
+  if (!data) return null;
+  let user = null;
+  if (data.p && isValidPhone(data.p)) user = db().users[userIdFor(data.p)];
+  else if (data.e && isValidEmail(data.e)) user = db().users[userIdForEmail(data.e)];
+  else return null;
   if (!user || user.status === "frozen") return null;
   return user;
 }
 
 function startSession(res, user, remember) {
-  setCookie(res, COOKIE_NAME, sign({ p: user.phone, i: Date.now() }), remember === false ? SHORT_TTL_SECONDS : SESSION_TTL_SECONDS);
+  const payload = user.phone ? { p: user.phone, i: Date.now() } : { e: user.email, i: Date.now() };
+  setCookie(res, COOKIE_NAME, sign(payload), remember === false ? SHORT_TTL_SECONDS : SESSION_TTL_SECONDS);
 }
 
 /* 验证码与锁定，进程内存即可（5 分钟有效）。 */
 const otps = new Map();   // phone -> { code, exp, sentAt }
+const emailOtps = new Map(); // email -> { code, exp, sentAt }
 const guards = new Map(); // phone -> { code, pw, lockUntil }
 
 function guardOf(phone) {
@@ -402,14 +511,15 @@ async function postForm(url, fields) {
 
 /* ----------------------------------------------------- 爱猹收 权益查询 */
 
-async function fetchAccess(userId) {
-  if (!WAG_API_KEY || !WAG_ENTITLEMENT_ID) return { ok: false, code: "payment_not_configured" };
+async function fetchAccess(userId, planId) {
+  const plan = CERT_PLANS[planId] || CERT_PLANS.basic;
+  if (!WAG_API_KEY || !plan.entitlementId) return { ok: false, code: "payment_not_configured" };
   let res;
   try {
     res = await fetch(WAG_BASE_URL + "/v1/entitlements/access", {
       method: "POST",
       headers: { "Authorization": "Bearer " + WAG_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ entitlement_id: WAG_ENTITLEMENT_ID, user_id: userId }),
+      body: JSON.stringify({ entitlement_id: plan.entitlementId, user_id: userId }),
       signal: AbortSignal.timeout(10000)
     });
   } catch (err) {
@@ -423,7 +533,7 @@ async function fetchAccess(userId) {
   const externalUrl = function (value) {
     try {
       const u = new URL(String(value));
-      return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : "";
+      return u.protocol === "https:" || u.protocol === "http:" || (u.protocol === "alipays:" && u.hostname === "platformapi") ? u.toString() : "";
     } catch (err) {
       return "";
     }
@@ -434,6 +544,7 @@ async function fetchAccess(userId) {
   return {
     ok: true,
     access: data.access || "unavailable",
+    planId: plan.id,
     entitlement: data.entitlement || null,
     purchase: purchase,
     reason: data.reason || null
@@ -453,18 +564,31 @@ function canInteractWithPost(id) {
   return /^p[0-8]$/.test(id) || db().posts.some(p => p.id === id && !p.hidden);
 }
 
+const communityKeys=new WeakMap();
+function communityIdentity(uid) {
+  const publicId=publicNumbers.get(uid);
+  const profile=db().profiles[uid];
+  if(!publicId || !profile?.avatar)return {publicId};
+  let cached=communityKeys.get(profile);
+  if(!cached || cached.image!==profile.avatar){
+    cached={image:profile.avatar,key:avatarKey(uid)};
+    communityKeys.set(profile,cached);
+  }
+  return {publicId,avatarKey:cached.key};
+}
 function publicPost(p) {
   const author = db().users[p.uid];
   return {
     id: p.id,
     uid: p.uid,
+    ...communityIdentity(p.uid),
     name: author ? author.nickname : p.name,
     tone: author ? author.tone : 1,
     title: p.title,
     body: p.body,
     tag: p.tag,
     at: p.at,
-    hasProfile: Boolean(db().profiles[p.uid])
+    hasProfile: Boolean(author || db().profiles[p.uid])
   };
 }
 
@@ -491,7 +615,7 @@ function commentsSummary(visibleIds) {
     if (!visibleIds.has(id)) return;
     out[id] = all[id].map(function (c) {
       const author = db().users[c.uid];
-      return { id: c.id, name: author ? author.nickname : c.name, text: c.text, at: c.at };
+      return { id: c.id, ...communityIdentity(c.uid), tone:author?.tone, name: author ? author.nickname : c.name, text: c.text, at: c.at };
     });
   });
   return out;
@@ -506,6 +630,7 @@ function sameDay(a, b) {
 
 const DATA_IMG = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
+const contacts = require("./assets/js/contacts.js");
 function cleanProfile(src, user) {
   const p = src && typeof src === "object" ? src : {};
   const img = function (v) { return typeof v === "string" && DATA_IMG.test(v) && v.length < 900000 ? v : ""; };
@@ -518,8 +643,19 @@ function cleanProfile(src, user) {
     bio: str(p.bio, 200),
     theme: ["paper", "ink", "red", "teal"].indexOf(p.theme) >= 0 ? p.theme : "paper",
     tone: tone >= 1 && tone <= 3 ? tone : user.tone || 1,
+    video: (() => {
+      try {
+        const u = new URL(str(p.video, 600));
+        if (u.protocol === "https:" && !u.username && !u.password && !u.port &&
+            /(^|\.)(1688\.com|alicdn\.com|douyin\.com|bilibili\.com|b23\.tv|youtube\.com|youtu\.be|yiwuai\.homes|yiwugo\.com)$/i.test(u.hostname)) return u.href;
+      } catch {}
+      return "";
+    })(),
     avatar: img(p.avatar),
-    phone: isValidPhone(p.phone) ? p.phone : "",
+    ...Object.fromEntries(contacts.fields.map(k=>[k,contacts.normalize(k,p[k])])),
+    publicPhone: p.publicPhone === true && Boolean(p.phone),
+    publicWechat: p.publicWechat === true && Boolean(str(p.wechat,30)),
+    phone: /^(?:1[3-9]\d{9}|\+[1-9]\d{6,14})$/.test(p.phone) ? String(p.phone) : "",
     wechat: str(p.wechat, 30),
     joined: /^\d{4}-\d{2}-\d{2}$/.test(p.joined) ? p.joined : new Date(user.createdAt).toISOString().slice(0, 10),
     updated: new Date().toISOString().slice(0, 10),
@@ -530,7 +666,7 @@ function cleanProfile(src, user) {
     gallery: (Array.isArray(p.gallery) ? p.gallery : []).slice(0, 6).map(function (g) {
       return {
         src: img(g && g.src),
-        label: str(g && g.label, 12) || "现场照片",
+        label: str(g && g.label, 60) || "现场照片",
         glyph: str(g && g.glyph, 1) || "照",
         tone: ["ink", "red", "teal"].indexOf(g && g.tone) >= 0 ? g.tone : "ink"
       };
@@ -814,8 +950,26 @@ function serveStatic(req, res, pathname) {
     if (err || !stat.isFile()) return notFound();
     const ext = path.extname(filePath).toLowerCase();
     const type = MIME[ext] || "application/octet-stream";
+    if(ext===".html" && rel!=="/admin.html" && rel!=="/404.html"){
+      const htmlTag='W/"world1620-'+stat.size+'-'+Math.floor(stat.mtimeMs)+'"';
+      if(req.headers["if-none-match"]===htmlTag){
+        res.writeHead(304,{ETag:htmlTag,"Cache-Control":"no-cache"});return res.end();
+      }
+      return fs.readFile(filePath,"utf8",(error,html)=>{
+        if(error)return notFound();
+        const world=["/login.html","/certify.html","/legal.html"].includes(rel)?"":'<link rel="stylesheet" href="/assets/world.css?v=1620"><script defer src="/assets/js/world.js?v=1620"></script>';
+        const wx=conf("OWNER_WECHAT")||"";
+        const doc=html.replace('data-wx=""', /^[a-zA-Z0-9_-]{5,32}$/.test(wx)?'data-wx="'+wx+'"':'data-wx=""').replace("community.js?v=12141","community.js?v=1612").replace("</head>",world+'<script src="/assets/js/traffic.js?v=1612" defer></script></head>');
+        res.writeHead(200,{"Content-Type":type,"Cache-Control":"no-cache",ETag:htmlTag,"Content-Length":Buffer.byteLength(doc)});
+        res.end(req.method==="HEAD"?undefined:doc);
+      });
+    }
     const etag = 'W/"' + stat.size.toString(16) + "-" + Math.floor(stat.mtimeMs).toString(16) + '"';
-    const cache = ext === ".html" || ext === ".css" || ext === ".js" ? "no-cache" : "public, max-age=86400";
+    const hasVersion = /(?:[?&])v=[A-Za-z0-9._-]+(?:&|$)/.test(req.url || "");
+    const versionedAsset = hasVersion && (ext === ".css" || ext === ".js");
+    const cache = ext === ".html" ? "no-cache" :
+      versionedAsset ? "public, max-age=31536000, immutable" :
+      ext === ".css" || ext === ".js" ? "no-cache" : "public, max-age=86400";
     if (req.headers["if-none-match"] === etag) {
       res.writeHead(304, { ETag: etag, "Cache-Control": cache });
       return res.end();
@@ -861,12 +1015,49 @@ route("GET", "/api/stats", function (req, res) {
   });
 });
 
+route("GET", "/api/yiwugo/merchants", function (req, res) {
+  if (rateLimited("yiwugo:" + clientIp(req), 300, 60000)) return fail(res, 429, "too_frequent", "请求太频繁，请稍后再试");
+  const url = new URL(req.url, "http://127.0.0.1");
+  const out = yiwugoDirectory.search({
+    q: url.searchParams.get("q") || "",
+    zone: url.searchParams.get("zone") || "",
+    page: Number(url.searchParams.get("page") || 1),
+    size: Number(url.searchParams.get("size") || 24)
+  });
+  sendJSON(res, 200, Object.assign({ ok: true }, out));
+});
+
+route("GET", "/api/admin/yiwugo/weights", function (req, res) {
+  if (!isAdmin(req)) return fail(res, 401, "unauthorized", "请先登录后台");
+  const weights = yiwugoDirectory.weightsMap();
+  sendJSON(res, 200, { ok: true, weights: weights, count: Object.keys(weights).length });
+});
+
+route("POST", "/api/admin/yiwugo/weights", async function (req, res) {
+  if (!isAdmin(req)) return fail(res, 401, "unauthorized", "请先登录后台");
+  const body = await withBody(req, res);
+  if (!body) return;
+  const id = str(body.id, 40);
+  if (!Number.isSafeInteger(body.weight) || body.weight < 0 || body.weight > 999) {
+    return fail(res, 400, "invalid_weight", "权重必须是 0–999 的整数");
+  }
+  const row = yiwugoDirectory.setWeight(id, body.weight);
+  if (!row) return fail(res, 404, "not_found", "未找到该店铺");
+  persistYiwugoWeights();
+  audit(req, "调整义乌购商家权重", row.name + " → " + row.weight);
+  sendJSON(res, 200, { ok: true, id: row.id, weight: row.weight });
+});
+
 route("GET", "/api/cert/config", function (req, res) {
   sendJSON(res, 200, {
     ok: true,
     price: CERT_PRICE,
     currency: "CNY",
     configured: Boolean(WAG_API_KEY && WAG_ENTITLEMENT_ID),
+    plans: Object.keys(CERT_PLANS).map(function (id) {
+      const plan = CERT_PLANS[id];
+      return { id: plan.id, name: plan.name, price: plan.price, durationLabel: plan.durationLabel, configured: Boolean(WAG_API_KEY && plan.entitlementId) };
+    }),
     smsMode: SMS_MODE
   });
 });
@@ -892,10 +1083,15 @@ route("POST", "/api/auth/send", async function (req, res) {
   }
 
   if (SMS_MODE === "api") {
-    if (!SMS_SEND_URL) return fail(res, 503, "sms_not_configured", "短信通道未配置");
+    if (SMS_PROVIDER === "aliyun" ? !aliyunSms : !SMS_SEND_URL) return fail(res, 503, "sms_not_configured", "短信通道未配置");
     const pending = { sending: true, exp: Date.now() + 15e3 };
     otps.set(phone, pending);
     try {
+      if (SMS_PROVIDER === "aliyun") {
+        await aliyunSms.send(phone);
+        otps.set(phone, { code: "", exp: Date.now() + 300e3, sentAt: Date.now() });
+        return sendJSON(res, 200, { ok: true, expire: 300 });
+      }
       const r = await postForm(SMS_SEND_URL, { phone: phone });
       if (r.status >= 200 && r.status < 300 && r.data && r.data.ok === true) {
         otps.set(phone, { code: "", exp: Date.now() + 300e3, sentAt: Date.now() });
@@ -939,18 +1135,27 @@ route("POST", "/api/auth/session", async function (req, res) {
   challenge.verifying = true;
   try {
     if (SMS_MODE === "api") {
-      if (!SMS_VERIFY_URL) return fail(res, 503, "sms_not_configured", "短信通道未配置");
-      try {
-        const r = await postForm(SMS_VERIFY_URL, { phone: phone, code: code });
-        const invalid = (r.data && r.data.ok === false) || r.status === 400 || r.status === 401 || r.status === 403;
-        if (invalid) {
-          return invalidCode(res, phone, (r.data && (r.data.msg || r.data.message)) || "验证码不正确");
-        }
-        if (r.status < 200 || r.status >= 300 || !r.data || r.data.ok !== true) {
+      if (SMS_PROVIDER === "aliyun") {
+        if (!aliyunSms) return fail(res, 503, "sms_not_configured", "短信通道未配置");
+        try {
+          if (!await aliyunSms.verify(phone, code)) return invalidCode(res, phone);
+        } catch (err) {
           return fail(res, 502, "sms_failed", "验证服务暂不可用");
         }
-      } catch (err) {
-        return fail(res, 502, "sms_failed", "验证服务暂不可用");
+      } else {
+        if (!SMS_VERIFY_URL) return fail(res, 503, "sms_not_configured", "短信通道未配置");
+        try {
+          const r = await postForm(SMS_VERIFY_URL, { phone: phone, code: code });
+          const invalid = (r.data && r.data.ok === false) || r.status === 400 || r.status === 401 || r.status === 403;
+          if (invalid) {
+            return invalidCode(res, phone, (r.data && (r.data.msg || r.data.message)) || "验证码不正确");
+          }
+          if (r.status < 200 || r.status >= 300 || !r.data || r.data.ok !== true) {
+            return fail(res, 502, "sms_failed", "验证服务暂不可用");
+          }
+        } catch (err) {
+          return fail(res, 502, "sms_failed", "验证服务暂不可用");
+        }
       }
     } else {
       const rec = otps.get(phone);
@@ -978,6 +1183,77 @@ route("POST", "/api/auth/session", async function (req, res) {
     startSession(res, r.user, body.remember);
     sendJSON(res, 200, { ok: true, isNew: r.isNew || r.user.onboarded === false, user: publicMe(r.user) });
   } finally { challenge.verifying = false; }
+});
+
+/* --- 登录：邮箱验证码（与短信无关，SMS_MODE=off 时仍可用，前提是已配置发信邮箱） --- */
+route("POST", "/api/auth/email/send", async function (req, res) {
+  const body = await withBody(req, res);
+  if (!body) return;
+  const email = normalizeEmail(body.email);
+  if (!isValidEmail(email)) return fail(res, 400, "invalid_email", "请输入有效的邮箱地址");
+  const rec = emailOtps.get(email);
+  if (rec && Date.now() - rec.sentAt < 60e3) {
+    return fail(res, 429, "too_frequent", "请求过于频繁，请 " + Math.ceil((60e3 - (Date.now() - rec.sentAt)) / 1000) + " 秒后再试");
+  }
+  if (rateLimited("email-send:" + clientIp(req), 10, 3600e3)) {
+    return fail(res, 429, "too_frequent", "今天发送次数太多了，请稍后再试");
+  }
+  const code = String(crypto.randomInt(100000, 1000000));
+  if (!mailer.configured) {
+    if (IS_PRODUCTION) return fail(res, 503, "email_not_configured", "邮箱登录尚未开通，请稍后再试");
+    emailOtps.set(email, { code: code, exp: Date.now() + 300e3, sentAt: Date.now() });
+    return sendJSON(res, 200, { ok: true, expire: 300, demoCode: code, message: "演示模式：验证码为 " + code });
+  }
+  try {
+    await mailer.send({
+      to: email,
+      subject: "义乌AI圈登录验证码",
+      text: "您的登录验证码是：" + code + "\n\n5 分钟内有效，请勿告诉他人。如果不是您本人操作，请忽略这封邮件。\n\n义乌AI圈",
+      html: "<div style=\"font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;font-size:15px;line-height:1.8;color:#1f2a44\">" +
+        "<p>您的登录验证码是：<b style=\"font-size:22px;letter-spacing:4px\">" + code + "</b></p>" +
+        "<p>5 分钟内有效，请勿告诉他人。如果不是您本人操作，请忽略这封邮件。</p><p>义乌AI圈</p></div>"
+    });
+  } catch (err) {
+    return fail(res, 502, "email_failed", "验证码发送失败，请稍后再试");
+  }
+  emailOtps.set(email, { code: code, exp: Date.now() + 300e3, sentAt: Date.now() });
+  sendJSON(res, 200, { ok: true, expire: 300 });
+});
+
+route("POST", "/api/auth/email/session", async function (req, res) {
+  const body = await withBody(req, res);
+  if (!body) return;
+  const email = normalizeEmail(body.email);
+  const code = str(body.code, 10);
+  if (!isValidEmail(email)) return fail(res, 400, "invalid_email", "请输入有效的邮箱地址");
+  if (!/^\d{6}$/.test(code)) return fail(res, 400, "invalid_code", "请输入 6 位数字验证码");
+  const guardKey = "email:" + email;
+  const g = guardOf(guardKey);
+  if (g.lockUntil > Date.now()) {
+    return fail(res, 429, "locked", "尝试次数过多，请 " + Math.ceil((g.lockUntil - Date.now()) / 1000) + " 秒后再试");
+  }
+  if (rateLimited("email-code-ip:" + clientIp(req), 30, 600e3)) {
+    return fail(res, 429, "too_frequent", "验证尝试过多，请稍后再试");
+  }
+  const rec = emailOtps.get(email);
+  if (!rec) return fail(res, 400, "no_code", "请先获取验证码");
+  if (Date.now() > rec.exp) {
+    emailOtps.delete(email);
+    return fail(res, 400, "expired", "验证码已过期，请重新获取");
+  }
+  if (code !== rec.code) return invalidCode(res, guardKey);
+  const existing = db().users[userIdForEmail(email)];
+  if (!existing && siteToggles().register === false) {
+    return fail(res, 403, "register_closed", "暂停新用户注册，已有账号可正常登录");
+  }
+  if (existing && existing.status === "frozen") {
+    return fail(res, 403, "frozen", "账号已被冻结，如有疑问请联系运营");
+  }
+  emailOtps.delete(email);
+  guards.set(guardKey, Object.assign({}, g, { code: 0 }));
+  const r = ensureEmailUser(email);
+  startSession(res, r.user, body.remember);
+  sendJSON(res, 200, { ok: true, isNew: r.isNew || r.user.onboarded === false, user: publicMe(r.user) });
 });
 
 /* --- 登录：密码 --- */
@@ -1012,6 +1288,21 @@ route("POST", "/api/auth/password", async function (req, res) {
   sendJSON(res, 200, { ok: true, user: publicMe(user) });
 });
 
+route("GET",/^\/api\/community\/avatar\/([1-9]\d{4,7})\/([0-9a-f]{24})$/,function(req,res,m){
+  const uid=db().publicNumbers[m[1]];
+  if(!uid || communityIdentity(uid).avatarKey!==m[2])return fail(res,404,"not_found");
+  const [meta,data]=db().profiles[uid].avatar.split(",");
+  res.writeHead(200,{"Content-Type":meta.slice(5,-7),"Cache-Control":"public, max-age=3600"});
+  res.end(Buffer.from(data,"base64"));
+});
+route("GET", "/api/auth/avatar", function(req,res,m,url){
+  const user=currentUser(req);
+  const key=user && avatarKey(user.id);
+  if (!key || key!==url.searchParams.get("v")) return fail(res,404,"not_found");
+  const [meta,data]=db().profiles[user.id].avatar.split(",");
+  res.writeHead(200,{"Content-Type":meta.slice(5,-7),"Cache-Control":"private, max-age=86400","Vary":"Cookie"});
+  res.end(Buffer.from(data,"base64"));
+});
 route("GET", "/api/auth/session", function (req, res) {
   const user = currentUser(req);
   if (!user) return fail(res, 401, "unauthorized");
@@ -1052,6 +1343,23 @@ route("POST", "/api/auth/logout", function (req, res) {
 });
 
 /* --- 社区：帖子 --- */
+const translateCommunity = require("./lib/community-translate");
+route("POST","/api/posts/translate",async function(req,res){
+  if(rateLimited("translate:"+clientIp(req),120,60000)) return fail(res,429,"too_frequent");
+  const b=await withBody(req,res,32768);
+  if(!b)return;
+  if(!["en","zh"].includes(b.lang)||!Array.isArray(b.texts)||!b.texts.length||b.texts.length>16)
+    return fail(res,400,"invalid_request");
+  const visible=publicPostIds();
+  const allowed=new Set();
+  for(const post of db().posts)if(!post.hidden){allowed.add(post.title);allowed.add(post.body);}
+  for(const id of visible)for(const c of db().comments[id]||[])allowed.add(c.text);
+  if(!b.texts.every(x=>typeof x==="string" && x.trim() && allowed.has(x)))return fail(res,400,"unknown_post");
+  try{
+    sendJSON(res,200,{ok:true,texts:await translateCommunity(b.texts,b.lang)});
+  }catch(e){fail(res,503,"translation_unavailable");}
+});
+
 route("GET", "/api/posts", function (req, res) {
   const user = currentUser(req);
   const visibleIds = publicPostIds();
@@ -1141,7 +1449,7 @@ route("POST", /^\/api\/posts\/([A-Za-z0-9_-]{1,40})\/comments$/, async function 
   list.unshift(c);
   if (list.length > 200) list.length = 200;
   store.save();
-  sendJSON(res, 200, { ok: true, comment: { id: c.id, name: user.nickname, text: c.text, at: c.at } });
+  sendJSON(res, 200, { ok: true, comment: { id: c.id, ...communityIdentity(user.id), tone:user.tone, name: user.nickname, text: c.text, at: c.at } });
 });
 
 /* --- 个人主页 --- */
@@ -1151,14 +1459,16 @@ route("GET", "/api/profiles", function (req, res, m, url) {
   const viewer = currentUser(req);
   let uid = "";
   if (byId && /^u_[a-f0-9]{24}$/.test(byId)) uid = byId;
+  else if (byId && /^[1-9]\d{4,7}$/.test(byId)) uid=db().publicNumbers[byId] || "";
+  else if (byId) return fail(res,404,"not_found");
   else if (byPhone && isValidPhone(byPhone)) uid = userIdFor(byPhone);
   else if (viewer) uid = viewer.id;
   if (!uid) return fail(res, 400, "invalid_request");
 
   const isOwner = Boolean(viewer && viewer.id === uid);
   let profile = db().profiles[uid] || null;
-  /* 个人主页联系方式仅对本人返回。 */
-  if (profile && !isOwner) profile = Object.assign({}, profile, { phone: "", wechat: "" });
+  /* Legacy contacts remain private until explicitly published. */
+  if (profile && !isOwner) profile = Object.assign({}, profile, { phone: profile.publicPhone === true ? profile.phone : "", wechat: profile.publicWechat === true ? profile.wechat : "" });
   const author = db().users[uid];
   const posts = db().posts.filter(function (p) { return p.uid === uid && !p.hidden; }).slice(0, 50).map(publicPost);
   const reactions = db().reactions;
@@ -1167,7 +1477,9 @@ route("GET", "/api/profiles", function (req, res, m, url) {
     ok: true,
     uid: uid,
     isOwner: isOwner,
+    publicId: author ? publicNumbers.get(uid) : null,
     exists: Boolean(author),
+    member: author ? { nickname: author.nickname, tone: author.tone, joined: new Date(author.createdAt || Date.now()).toISOString().slice(0,10) } : null,
     profile: profile,
     posts: posts,
     likes: likes,
@@ -1181,7 +1493,34 @@ route("PUT", "/api/profiles/me", { limit: 6 * 1024 * 1024 }, async function (req
   const body = await withBody(req, res, 6 * 1024 * 1024);
   if (!body) return;
   const profile = cleanProfile(body.profile, user);
+  const oldItems=db().profiles[user.id]?.gallery||[];
+  const used=new Set();
+  for(const [i,item] of profile.gallery.entries()){
+    const raw=body.profile.gallery[i]||{};
+    const old=oldItems.find(x=>x.pid && x.pid===raw.pid && !used.has(x.pid));
+    if(old)used.add(old.pid);
+    if(raw.listed===true){
+      const min=Number(raw.moq||0);
+      if(!item.src||!str(raw.label,60)||!Number.isSafeInteger(min)||min<0||min>99999999)
+        return fail(res,400,"invalid_product","请检查商品名称和起订量");
+      Object.assign(item,{listed:true,pid:old?.pid||crypto.randomBytes(8).toString("hex"),moq:min,
+        description:str(raw.description,600),enName:str(raw.enName,120),enDesc:str(raw.enDesc,1200)});
+    }else if(old){
+      Object.assign(item,{listed:false,pid:old.pid,moq:old.moq,description:old.description,enName:old.enName,enDesc:old.enDesc});
+    }
+  }
+  for (const k of [...contacts.fields,"phone"]) {
+    if(body.profile && String(body.profile[k]||"").trim() && !profile[k]) return fail(res,400,"invalid_contact","请检查联系方式");
+  }
   const prev = db().profiles[user.id];
+  if(prev && body.profile)for(const key of ["yiwugo","chinagoods"]){
+    if(!(key in body.profile))profile[key]=prev[key]||"";
+  }
+  if(prev && body.profile && !("publicPhone" in body.profile)){
+    for(const k of [...contacts.fields,"publicPhone","publicWechat"])profile[k]=prev[k];
+    if(profile.phone!==prev.phone)profile.publicPhone=false;
+    if(profile.wechat!==prev.wechat)profile.publicWechat=false;
+  }
   if (prev && prev.joined) profile.joined = prev.joined;
   db().profiles[user.id] = profile;
   if (profile.nickname.length >= 2) user.nickname = profile.nickname;
@@ -1195,7 +1534,7 @@ route("PUT", "/api/profiles/me", { limit: 6 * 1024 * 1024 }, async function (req
 /* --- 商家认证 --- */
 route("POST", "/api/cert/apply", async function (req, res) {
   const user = currentUser(req);
-  if (!user) return fail(res, 401, "unauthorized", "请先确认手机号");
+  if (!user) return fail(res, 401, "unauthorized", "请先登录");
   if (siteToggles().merchantApply === false) return fail(res, 403, "apply_closed", "商家入驻申请暂时关闭");
   const body = await withBody(req, res);
   if (!body) return;
@@ -1205,6 +1544,7 @@ route("POST", "/api/cert/apply", async function (req, res) {
   const contactName = str(body.contactName, 40);
   const wechat = str(body.wechat, 64);
   const intro = str(body.intro, 400);
+  const planId = body.planId === "premium" ? "premium" : "basic";
 
   if (shopName.length < 2 || shopName.length > 40) return fail(res, 400, "invalid_shop", "商家名称需 2–40 字");
   if (!zone) return fail(res, 400, "invalid_zone", "请选择所在区域");
@@ -1223,6 +1563,7 @@ route("POST", "/api/cert/apply", async function (req, res) {
     contactName: contactName,
     wechat: wechat,
     intro: intro,
+    planId: planId,
     status: prev && prev.status === "approved" ? "approved" : "pending",
     submittedAt: Date.now()
   };
@@ -1233,21 +1574,27 @@ route("POST", "/api/cert/apply", async function (req, res) {
 
 route("GET", "/api/cert/status", async function (req, res) {
   const user = currentUser(req);
-  if (!user) return fail(res, 401, "unauthorized", "请先确认手机号");
-  const access = await fetchAccess(user.id);
+  if (!user) return fail(res, 401, "unauthorized", "请先登录");
+  const application = db().applications[user.id] || null;
+  const planId = application && CERT_PLANS[application.planId] ? application.planId : "basic";
+  const plan = CERT_PLANS[planId];
+  const access = await fetchAccess(user.id, planId);
   if (!access.ok) {
     return sendJSON(res, access.code === "payment_not_configured" ? 503 : 502, {
       ok: false,
       error: access.code,
       message: access.code === "payment_not_configured" ? "支付通道未配置" : "支付服务暂不可用，请稍后再试",
-      application: db().applications[user.id] || null
+      application: application,
+      planId: planId
     });
   }
   sendJSON(res, 200, {
     ok: true,
     user: { userId: user.id, phone: maskPhone(user.phone) },
-    price: CERT_PRICE,
+    price: plan.price,
     access: access.access,
+    planId: plan.id,
+    plan: { id: plan.id, name: plan.name, price: plan.price, durationLabel: plan.durationLabel },
     entitlement: access.entitlement,
     purchase: access.purchase,
     reason: access.reason,
@@ -1270,7 +1617,8 @@ route("GET", "/api/site", function (req, res) {
       ticker: Array.isArray(s.ticker) ? s.ticker : [],
       toggles: { register: t.register !== false, comment: t.comment !== false, showPrice: t.showPrice !== false, merchantApply: t.merchantApply !== false },
       /* 短信没开通时（SMS_MODE=off）登录页显示「暂未开放」 */
-      login: SMS_MODE !== "off"
+      login: SMS_MODE !== "off" || mailer.configured,
+      emailLogin: Boolean(mailer.configured || !IS_PRODUCTION)
     },
     dicts: doc.dicts || { zones: [], cats: [] },
     merchants: (doc.merchants || []).filter(function (m) { return m && m.status === "approved"; })
@@ -1457,6 +1805,7 @@ route("POST", "/api/admin/members", async function (req, res) {
   const err = applyMemberPatch(u, body);
   if (err) return fail(res, 400, "invalid", err);
   db().users[id] = u;
+  assignNumber(id);
   store.save();
   audit(req, "新增用户", u.nickname + "（" + maskPhone(phone) + "）");
   sendJSON(res, 200, { ok: true, member: adminMembers().find(function (x) { return x.id === id; }) });
@@ -1484,6 +1833,8 @@ route("DELETE", /^\/api\/admin\/members\/(u_[a-f0-9]{24})$/, function (req, res,
   const u = db().users[m[1]];
   if (!u) return fail(res, 404, "not_found", "用户不存在");
   delete db().users[m[1]];
+  delete db().shopStats?.[m[1]];
+  delete db().shopInbox?.[m[1]];
   delete db().profiles[m[1]];
   store.save();
   audit(req, "删除用户", u.nickname + "（" + maskPhone(u.phone) + "），帖子保留");
@@ -1567,13 +1918,19 @@ route("DELETE", /^\/api\/admin\/applications\/(u_[a-f0-9]{24})$/, function (req,
 /* --- 活动报名与客资 --- */
 function publicBase(req) {
   if (PUBLIC_URL) return PUBLIC_URL;
-  return (requestIsHttps(req) ? "https" : "http") + "://" + String(req.headers.host || "localhost");
+  const scheme = requestIsHttps(req) ? "https://" : "http://";
+  return siteOrigin(scheme + (req.headers.host || "localhost")) || scheme + "localhost";
 }
-const eventsModule = installEvents({
+const ops = {};
+const eventsModule = installEvents({ops,
   route, db, store, sendJSON, fail, withBody, isAdmin, audit, rateLimited, clientIp, isValidPhone, str,
-  dataDir: DATA_DIR, publicBase, mailer, currentUser
+  dataDir: DATA_DIR, publicBase, configuredPublicBase: PUBLIC_URL, mailer, currentUser
 });
 installPartners({ route, db, store, sendJSON, fail, withBody, isAdmin, audit, str, uploadUrl: eventsModule.uploadUrl });
+require("./lib/languages")({route,withBody,rateLimited,clientIp,fail,sendJSON});
+require("./lib/traffic")({ops,route,db,isAdmin,withBody,sendJSON,fail,dataDir:DATA_DIR,clientIp,rateLimited});
+require("./lib/ops")({ops,route,db,store,isAdmin,audit,withBody,sendJSON,fail,dataDir:DATA_DIR,clientIp,rateLimited});
+installOrders({ ops,dataDir:DATA_DIR, route, db, store, sendJSON, fail, withBody, currentUser, isAdmin, audit, rateLimited, str });
 
 async function handleApi(req, res, pathname, url) {
   if (req.method === "OPTIONS") {
@@ -1587,7 +1944,7 @@ async function handleApi(req, res, pathname, url) {
     if (origin && req.headers.host && origin.replace(/^https?:\/\//, "") !== req.headers.host) {
       return fail(res, 403, "cross_origin", "不允许跨站请求");
     }
-    if ((Number(req.headers["content-length"]) > 0 || req.headers["transfer-encoding"]) && !/^application\/json(?:\s*;|$)/i.test(ct)) {
+    if ((Number(req.headers["content-length"]) > 0 || req.headers["transfer-encoding"]) && !(req.method==="POST" && ct==="application/zip" && /^\/api\/(admin\/order-material|orders\/[\w-]{8,48}\/delivery)$/.test(pathname)) && !/^application\/json(?:\s*;|$)/i.test(ct)) {
       return fail(res, 415, "unsupported_media_type", "请使用 JSON");
     }
   }
@@ -1615,6 +1972,7 @@ const server = http.createServer(function (req, res) {
     return fail(res, 400, "bad_request");
   }
   const pathname = url.pathname;
+  const shortProfile=/^\/([1-9]\d{4,7})$/.exec(pathname);
 
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -1622,7 +1980,7 @@ const server = http.createServer(function (req, res) {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   let documentPath = pathname;
   try { documentPath = decodeURIComponent(pathname); } catch { /* 静态路由负责返回格式错误 */ }
-  const profile = documentPath === "/profile.html" || documentPath === "/admin.html";
+  const profile = !!shortProfile || documentPath === "/profile.html" || documentPath === "/admin.html";
   const images = "img-src 'self' data: blob:" + (profile ? " https:" : "");
   res.setHeader("Content-Security-Policy", [
     "default-src 'self'", "base-uri 'self'", "object-src 'none'", "frame-ancestors 'self'", "form-action 'self'",
@@ -1648,6 +2006,20 @@ const server = http.createServer(function (req, res) {
   }
   /* 活动短链 /e/<slug> 统一由 event.html 渲染 */
   if (/^\/e\/[a-z0-9-]{1,40}\/?$/.test(pathname)) return serveStatic(req, res, "/event.html");
+  if((req.method==="GET"||req.method==="HEAD")&&shopPage(req,res,pathname))return;
+  if(shortProfile){
+    const uid=db().publicNumbers[shortProfile[1]];
+    if(!uid || !db().users[uid])return serveStatic(req,res,"/__missing__");
+    return serveStatic(req,res,"/profile.html");
+  }
+  if(pathname==="/profile.html" && url.searchParams.has("id")){
+    const id=url.searchParams.get("id");
+    const number=publicNumbers.get(id);
+    if(number && db().users[id]){
+      res.writeHead(302,{Location:"/"+number,"Cache-Control":"no-store"});
+      return res.end();
+    }
+  }
   serveStatic(req, res, pathname);
 });
 
@@ -1656,12 +2028,16 @@ if (ADMIN_ALLOWED_IPS_SETTING && (!ADMIN_ALLOWED_IPS.length || ADMIN_ALLOWED_IPS
   configurationErrors.push("ADMIN_ALLOWED_IPS (comma-separated IP addresses)");
 }
 if (!["api", "demo", "off"].includes(SMS_MODE)) configurationErrors.push("SMS_MODE (api / demo / off)");
+if (!["http", "aliyun"].includes(SMS_PROVIDER)) configurationErrors.push("SMS_PROVIDER (http / aliyun)");
 configurationErrors.push(...mailer.problems(IS_PRODUCTION));
+if (PUBLIC_URL_SETTING && !PUBLIC_URL) configurationErrors.push("PUBLIC_URL (site origin only)");
+if (IS_PRODUCTION && !PUBLIC_URL.startsWith("https://")) configurationErrors.push("PUBLIC_URL (HTTPS site origin)");
 if (IS_PRODUCTION) {
   if (!SESSION_SECRET_CONFIGURED || Buffer.byteLength(SESSION_SECRET) < 32) configurationErrors.push("SESSION_SECRET (32+ random bytes)");
   if (COOKIE_SECURE !== "1") configurationErrors.push("COOKIE_SECURE=1");
-  if (SMS_MODE === "demo") configurationErrors.push("SMS_MODE=api (with SMS provider URLs) or SMS_MODE=off");
-  else if (SMS_MODE === "api" && (!SMS_SEND_URL || !SMS_VERIFY_URL)) configurationErrors.push("SMS_SEND_URL / SMS_VERIFY_URL");
+  if (SMS_MODE === "demo") configurationErrors.push("SMS_MODE=api or SMS_MODE=off");
+  else if (SMS_MODE === "api" && SMS_PROVIDER === "http" && (!SMS_SEND_URL || !SMS_VERIFY_URL)) configurationErrors.push("SMS_SEND_URL / SMS_VERIFY_URL");
+  else if (SMS_MODE === "api" && SMS_PROVIDER === "aliyun" && !SMS_ALIYUN_CONFIGURED) configurationErrors.push("Aliyun PNVS AccessKey, SMS_SIGN_NAME and SMS_TEMPLATE_CODE");
   if (ADMIN_USER || ADMIN_PASS) {
     if (!ADMIN_USER || ADMIN_PASS.length < 12 || ADMIN_PASS === RETIRED_ADMIN_PASSWORD) configurationErrors.push("ADMIN_USER / ADMIN_PASS (12+ characters)");
   } else if (!db().adminAuth || !db().adminAuth.pwHash) {
@@ -1673,10 +2049,20 @@ if (configurationErrors.length) {
   process.exit(1);
 }
 
+const shopPage=require("./lib/shop")({db,store,route,currentUser,withBody,fail,sendJSON,rateLimited,clientIp,str,publicNumbers});
+route("POST","/api/shop/english",async(req,res)=>{
+  const user=currentUser(req);
+  if(!user)return fail(res,401,"login");
+  if(rateLimited("draft:"+user.id,20,3600000))return fail(res,429,"limit");
+  const b=await withBody(req,res,4096);if(!b)return;
+  if(!Array.isArray(b.texts)||!b.texts.length||b.texts.length>2||!b.texts.every(t=>typeof t==="string"&&t.trim()&&t.length<=600))return fail(res,400,"invalid");
+  try{sendJSON(res,200,{ok:true,texts:await translateCommunity(b.texts,"en")})}catch{fail(res,503,"translate")}
+});
 initAdminDoc();
+initNumbers();
 server.listen(PORT, HOST, function () {
   console.log("[yiwu-ai-circle] http://" + HOST + ":" + server.address().port);
-  console.log("[yiwu-ai-circle] payment=" + Boolean(WAG_API_KEY && WAG_ENTITLEMENT_ID) + " sms=" + SMS_MODE + " mail=" + mailer.configured + " admin=" + adminAccount().source);
+  console.log("[yiwu-ai-circle] payment=" + Boolean(WAG_API_KEY && WAG_ENTITLEMENT_ID) + " sms=" + SMS_MODE + "/" + SMS_PROVIDER + " mail=" + mailer.configured + " admin=" + adminAccount().source);
 });
 
 function shutdown() {

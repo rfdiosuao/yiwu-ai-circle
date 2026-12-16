@@ -117,16 +117,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   font-weight: 400;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px; height: 1px;
-  padding: 0; margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 /* ---------- top ticker ---------- */
 .ticker {
   background: var(--ink);
@@ -206,22 +196,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 @media (hover: hover) { .brand:hover .brand__logo { transform: translateY(-1px); } }
 
-.brand__seal {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  background: var(--red);
-  color: var(--paper);
-  font-family: var(--f-serif);
-  font-size: 23px;
-  font-weight: 700;
-  line-height: 1;
-  border-radius: var(--r-sm);
-  position: relative;
-  transition: transform 0.35s var(--ease);
-}
-
 @media (hover: hover) { .brand:hover .brand__seal { transform: rotate(-6deg); } }
 
 .brand__seal::after {
@@ -231,8 +205,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   border: 1px solid rgba(242, 236, 221, 0.42);
   pointer-events: none;
 }
-
-.brand__text { display: grid; gap: 2px; }
 
 .brand__text strong {
   font-size: 16px;
@@ -306,6 +278,32 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   flex: 0 0 auto;
 }
 
+.language-toggle {
+  min-width: 44px;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-btn);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+.language-toggle:hover { background: #fff; border-color: var(--ink-20); transform: translateY(-1px); }
+.language-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.auth__panel-top .language-toggle { margin-left: 12px; }
+.language-toggle--floating {
+  position: fixed;
+  z-index: 100;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-soft);
+}
+
 /* ---------- buttons ---------- */
 .btn {
   --btn-bg: var(--ink);
@@ -344,12 +342,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 @media (hover: hover) { .btn--ghost:hover { box-shadow: var(--shadow-soft); } }
 
-.btn--paper {
-  --btn-bg: var(--card);
-  --btn-fg: var(--ink);
-  --btn-bd: var(--ink);
-}
-
 .btn--sm { height: 36px; padding: 0 15px; font-size: 13px; gap: 7px; }
 .btn--lg { height: 54px; padding: 0 30px; font-size: 15px; }
 .btn--block { display: flex; width: 100%; }
@@ -384,7 +376,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- section header ---------- */
 .sec { padding: 84px 0; border-top: 1px solid var(--line-strong); position: relative; }
-.sec--tight { padding: 56px 0; }
 .sec--flush { border-top: 0; }
 
 .sec-head {
@@ -468,7 +459,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 }
 
 .tag--red { border-color: var(--red); color: var(--red); background: var(--red-soft); }
-.tag--ink { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .tag--teal { border-color: var(--teal); color: var(--teal); }
 
 .stamp {
@@ -527,10 +517,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
   position: relative;
-}
-
-.card--hover {
-  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
 @media (hover: hover) { .card--hover:hover {
   transform: translate(-3px, -3px);
@@ -671,7 +657,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .avatar--teal { background: var(--teal); }
 .avatar--gold { background: var(--gold); }
 .avatar--sm { width: 30px; height: 30px; font-size: 13px; }
-.avatar--lg { width: 50px; height: 50px; font-size: 21px; }
 
 /* ---------- user menu ---------- */
 .user-menu { position: relative; }
@@ -1080,7 +1065,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 @media (max-width: 560px) {
   .brand__logo { height: 36px; }
   .brand__text strong { font-size: 14px; }
-  .brand__seal { width: 33px; height: 33px; font-size: 20px; }
   .page-head { padding: 32px 0 28px; }
   .page-head__stats { gap: 20px; }
   .foot__top { grid-template-columns: 1fr; gap: 30px; }

@@ -32,7 +32,7 @@ async function start(t, extra = {}, existingDir) {
   const dir = existingDir || fs.mkdtempSync(path.join(os.tmpdir(), "yiwu-security-"));
   const env = { ...process.env, NODE_ENV: "development", PORT: "0", HOST: "127.0.0.1",
     DATA_DIR: dir, SESSION_SECRET: secret, ADMIN_USER: "review-admin", ADMIN_PASS: adminPassword,
-    SMS_MODE: "demo", COOKIE_SECURE: "0", TRUST_PROXY: "0", ...extra };
+    SMS_MODE: "demo", COOKIE_SECURE: "0", TRUST_PROXY: "0", PUBLIC_URL: "https://ywai.example.com", ...extra };
   let log = "";
   const child = spawn(process.execPath, ["server.js"], { cwd: root, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   child.stderr.on("data", c => { log += c; });
@@ -265,3 +265,72 @@ test("production keeps an existing admin catalog and its revision during upgrade
   const saved = await app.request("PUT", "/api/admin/db", { rev: result.data.rev, doc: result.data.doc }, cookie);
   assert.equal(saved.data.rev, 8);
 });
+
+test("verified merchants submit private requests; admin refines and dispatches; technical members are assigned", async t => {
+  const app = await start(t);
+  async function member(phone) {
+    const otp = await app.request("POST", "/api/auth/send", { phone });
+    return app.request("POST", "/api/auth/session", { phone, code: otp.data.demoCode });
+  }
+  const owner = await member("13900008881");
+  const applicant = await member("13900008882");
+  const outsider = await member("13900008883");
+  assert.equal((await app.request("POST", "/api/orders", {}, outsider.cookie)).status, 403);
+
+  const application = await app.request("POST", "/api/cert/apply", {
+    shopName: "认证发单商家", zone: "国际商贸城二区", stallNo: "二区 13 门 1 楼 2071",
+    contactName: "测试商家", wechat: "merchant_8881", intro: "订单发布权限测试"
+  }, owner.cookie);
+  assert.equal(application.status, 200);
+  const admin = await app.login();
+  const approved = await app.request("POST", "/api/admin/applications/" + owner.data.user.userId,
+    { action: "approve", merchant: { tags: ["订单合作"], level: "gold", weight: 60 } }, admin);
+  assert.equal(approved.status, 200);
+  assert.equal((await app.request("GET", "/api/orders")).data.canPublish, false);
+  assert.equal((await app.request("GET", "/api/orders", undefined, owner.cookie)).data.canPublish, true);
+
+  const submitted = await app.request("POST", "/api/order-requests", {
+    title: "仓库库存太乱，想拍照记下来", category: "软件开发",
+    description: "仓库货品多，找货和报价时经常不知道具体数量，也没有可以发给客户的清单。",
+    expected: "拍照登记、库存统计、生成可分享的数字清单", budget: "先沟通方案"
+  }, owner.cookie);
+  assert.equal(submitted.status, 201);
+  const requestId = submitted.data.request.id;
+  assert.equal((await app.request("GET", "/api/order-requests/mine", undefined, outsider.cookie)).status, 403);
+  assert.equal((await app.request("GET", "/api/admin/order-requests", undefined, owner.cookie)).status, 401);
+  let queue = await app.request("GET", "/api/admin/order-requests", undefined, admin);
+  assert.equal(queue.data.requests[0].description, "仓库货品多，找货和报价时经常不知道具体数量，也没有可以发给客户的清单。");
+  assert.equal(queue.data.requests[0].contact, "13900008881");
+
+  const brief = {
+    title: "余氏库存管理小程序需求",
+    category: "软件开发",
+    description: "支持拍照录入货品并由 AI 辅助识别；商家确认品名和数量后沉淀库存档案，生成库存统计和可外发的数字清单。",
+    quantity: "小程序一期", budget: "待确认", zone: "义乌", deadline: ""
+  };
+  assert.equal((await app.request("PATCH", "/api/admin/order-requests/" + requestId, { action: "refine", ...brief }, admin)).data.request.status, "refined");
+  const dispatched = await app.request("PATCH", "/api/admin/order-requests/" + requestId, { action: "dispatch", ...brief, assignedTeam: "小程序开发" }, admin);
+  assert.equal(dispatched.status, 200);
+  assert.equal(dispatched.data.request.status, "dispatched");
+  const orderId = dispatched.data.request.orderId;
+  assert.equal((await app.request("POST", "/api/orders", { title: "绕过后台" }, owner.cookie)).status, 409);
+
+  const applyPath = "/api/orders/" + orderId + "/apply";
+  const offer = {contact:"wx_taker_8882",note:"按要求交付"};
+  assert.equal((await app.request("POST", applyPath, offer, applicant.cookie)).status,400);
+  const applied = await app.request("POST",applyPath,{...offer,commit:"yes"},applicant.cookie);
+  assert.equal(applied.status,201);
+  assert.equal(applied.data.application.status,"accepted");
+  assert.equal((await app.request("POST",applyPath,{...offer,commit:"yes"},applicant.cookie)).status,404);
+  assert.equal((await app.request("GET","/api/orders")).data.orders.length,0);
+  const mine = await app.request("GET", "/api/order-requests/mine", undefined, owner.cookie);
+  assert.equal(mine.data.requests[0].status, "in_progress");
+  assert.equal(mine.data.requests[0].refined.title, "余氏库存管理小程序需求");
+  assert.equal((await app.request("PATCH","/api/admin/order-requests/"+requestId,{action:"status",status:"completed"},admin)).status,409);
+  const zip=Buffer.from("UEsDBBQAAAAAAKVmkF3DdgvxBgAAAAYAAAAMAAAAZGVsaXZlcnkudHh0c2FtcGxlUEsBAhQAFAAAAAAApWaQXcN2C/EGAAAABgAAAAwAAAAAAAAAAAAAAIABAAAAAGRlbGl2ZXJ5LnR4dFBLBQYAAAAAAQABADoAAAAwAAAAAAA=","base64");
+  const delivery=await fetch(app.url+"/api/orders/"+orderId+"/delivery",{method:"POST",headers:{Cookie:applicant.cookie,"Content-Type":"application/zip"},body:zip});
+  assert.equal(delivery.status,201);
+  assert.equal((await app.request("PATCH", "/api/admin/order-requests/" + requestId, { action: "status", status: "completed" }, admin)).data.request.stage, "已完成");
+  assert.equal((await app.request("GET", "/api/orders")).data.orders.length, 0);
+});
+

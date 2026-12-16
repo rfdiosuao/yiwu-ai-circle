@@ -263,6 +263,7 @@
         { id: "products", label: "AI 工具", i: "05" }
       ]
     },
+    { group: "项目协作", items: [{ id: "dispatch", label: "需求派单", i: "13" }] },
     {
       group: "内容运营", items: [
         { id: "articles", label: "资讯与政策", i: "06", badge: "articles" },
@@ -291,7 +292,8 @@
     audit: "操作日志",
     events: "活动报名",
     leads: "客资",
-    partners: "合作伙伴"
+    partners: "合作伙伴",
+    dispatch: "需求派单"
   };
 
   function renderNav() {
@@ -339,6 +341,81 @@
      ====================================================================== */
   var VIEWS = {};
 
+  function attachBox(){
+    return '<div class="bundle-row"><label>客户素材包 · ZIP ≤ 50 MB（选填）<input type="file" accept=".zip" data-material></label><small>仅站长与抢单成功者可下载，发布时上传</small></div>';
+  }
+  function bundleActions(item){
+    const o=item.order;
+    if(!o?.exclusive)return "";
+    const base="/api/admin/orders/"+encodeURIComponent(o.id)+"/";
+    const act=(status,text)=>'<button class="btn btn--sm btn--ghost" type="button" data-act="dispatch:stage" data-next="'+status+'" data-id="'+esc(item.id)+'">'+text+'</button>';
+    return '<div class="bundle-row">'+(o.hasMaterial?'<a href="'+base+'material.zip">下载素材包</a>':'')+
+      (o.hasDelivery?'<a href="'+base+'delivery.zip">下载交付包</a>':'')+
+      (o.status==="submitted"?act("in_progress","退回修改")+act("completed","验收完成"):o.status==="open"?act("closed","关闭派单"):"")+'</div>';
+  }
+  VIEWS.dispatch = {
+    html: function () {
+      var refined={},item={title:"",budget:"",category:"软件开发",assignedTeam:""};
+      var categoryOptions=function(){return ["软件开发","采购供货","加工生产","物流仓储","设计拍摄","运营推广","其他"].map(v=>"<option>"+v+"</option>").join("")};
+      return '<div class="ahead"><div><h1>需求派单</h1><p class="ahead__sub">先读懂商家的原始问题，补齐任务说明和验收目标，再派给技术人员。</p></div>' +
+        '<div class="ahead__actions"><button type="button" class="btn btn--red" data-act="dispatch:new">＋ 直接派单</button><button class="btn btn--sm btn--ghost" type="button" data-act="dispatch:refresh">刷新</button></div></div>' +
+        '<div class="panel" id="newDispatch" data-request-card="new" hidden style="padding:20px;margin-bottom:18px"><h2>以义乌AI圈名义派单</h2><p>发布后所有人可见。请勿填写私人联系方式。</p><div class="dispatch-fields">' +
+          '<label>任务标题<input class="input" data-field="title" maxlength="100" value="' + esc(refined.title || item.title) + '"></label>' +
+          '<label>任务类型<select data-field="category">' + categoryOptions(refined.category || item.category) + '</select></label>' +
+          '<label>工作量<input class="input" data-field="quantity" maxlength="100" value="' + esc(refined.quantity || "") + '" placeholder="例如：小程序一期"></label>' +
+          '<label>预算<input class="input" data-field="budget" maxlength="100" value="' + esc(refined.budget || item.budget || "") + '" placeholder="沟通后确认"></label>' +
+          '<label>技术方向 / 负责人<input class="input" data-field="assignedTeam" maxlength="100" value="' + esc(item.assignedTeam || "") + '" placeholder="例如：小程序开发"></label>' +
+          '<label>交付区域<input class="input" data-field="zone" maxlength="100" value="' + esc(refined.zone || "义乌") + '"></label>' +
+          '<label>期望交付日期<input class="input" data-field="deadline" type="date" value="' + esc(refined.deadline || "") + '"></label>' +
+          '<label class="dispatch-fields__wide">执行说明 / 验收点<textarea data-field="description" maxlength="3000" rows="4" placeholder="写清楚技术人员要做什么、交付什么、怎么验收">' + esc(refined.description || "") + '</textarea></label></div>' +
+        attachBox()+'<div class="ahead__actions"><button type="button" class="btn btn--red" data-act="dispatch:send" data-id="new">发布到接单大厅</button><button type="button" class="btn btn--ghost" data-act="dispatch:cancel">取消</button></div></div>' +
+        '<div class="dispatch-queue" id="dispatchQueue" aria-live="polite"><div class="panel"><div class="aempty">正在读取项目需求…</div></div></div>';
+    }
+  };
+
+  PAINT.dispatch = function () {
+    DB.request("GET", "/api/admin/order-requests").then(function (r) {
+      var queue = document.getElementById("dispatchQueue");
+      if (!queue) return;
+      if (!r.ok || !Array.isArray(r.requests)) {
+        queue.innerHTML = '<div class="panel"><div class="aempty"><strong>读取失败</strong>检查网络后重试。</div></div>';
+        return;
+      }
+      if (!r.requests.length) {
+        queue.innerHTML = '<div class="panel"><div class="aempty"><strong>暂时没有待梳理需求</strong>认证商家提交后会出现在这里。</div></div>';
+        return;
+      }
+      var categories = ["软件开发", "采购供货", "加工生产", "物流仓储", "设计拍摄", "运营推广", "其他"];
+      var categoryOptions = function (selected) { return categories.map(function (value) { return '<option value="' + esc(value) + '"' + (selected === value ? " selected" : "") + ">" + esc(value) + "</option>"; }).join(""); };
+      var stages = [["submitted", "需求已提交"], ["clarifying", "需求梳理"], ["refined", "方案已细化"], ["dispatched", "已派单"], ["in_progress", "开发中"], ["testing", "测试中"], ["acceptance", "验收收尾"], ["completed", "已完成"], ["closed", "已关闭"]];
+      queue.innerHTML = r.requests.map(function (item) {
+        var refined = item.refined || {};
+        var apps = item.order && item.order.applications || [];
+        var appRows = apps.length ? '<div class="dispatch-apps"><h3>技术人员申请 <span>' + apps.length + '</span></h3>' + apps.map(function (app) {
+          var action = app.status === "pending" && item.status === "dispatched"
+            ? '<button class="row-btn" type="button" data-act="dispatch:assign" data-id="' + esc(item.id) + '" data-order-id="' + esc(item.orderId) + '" data-app-id="' + esc(app.id) + '">派给此人</button><button class="row-btn row-btn--red" type="button" data-act="dispatch:reject" data-id="' + esc(item.id) + '" data-order-id="' + esc(item.orderId) + '" data-app-id="' + esc(app.id) + '">暂不匹配</button>'
+            : '<span class="pill pill--mute">' + esc(({ pending: "待处理", accepted: "已派给此人", rejected: "未匹配" })[app.status] || app.status) + '</span>';
+          return '<div class="dispatch-app"><div><b>' + esc(app.nickname) + '</b><span>' + esc(app.contact) + '</span>' + (app.note ? '<p>' + esc(app.note) + '</p>' : '') + '</div><div class="tbl__acts">' + action + '</div></div>';
+        }).join("") + '</div>' : "";
+        return '<article class="panel dispatch-card" data-request-card="' + esc(item.id) + '"><div class="dispatch-card__head"><div><span class="mono">' + esc(item.shopName) + ' · ' + esc(item.category) + '</span><h2>' + esc(item.title) + '</h2></div><span class="pill ' + (item.status === "completed" ? "pill--ok" : "pill--mute") + '">' + esc(item.stage) + '</span></div>' +
+          '<div class="dispatch-raw"><b>商家原始描述</b><p>' + esc(item.description) + '</p>' + (item.expected ? '<p><b>希望改善：</b>' + esc(item.expected) + '</p>' : '') + '<span>联系方式：' + esc(item.contact || "未留联系方式") + ' · 预算：' + esc(item.budget || "待沟通") + ' · 期望时间：' + esc(item.timeline || "待沟通") + '</span></div>' +
+          (item.order?.exclusive ? '<div class="dispatch-raw"><b>执行说明 / 验收点</b><p>'+esc(refined.description)+'</p>'+bundleActions(item)+'</div>' :
+          (!item.orderId?attachBox():'')+'<div class="dispatch-editor"><h3>整理成可执行任务</h3><div class="dispatch-fields">' +
+          '<label>任务标题<input class="input" data-field="title" maxlength="100" value="' + esc(refined.title || item.title) + '"></label>' +
+          '<label>任务类型<select data-field="category">' + categoryOptions(refined.category || item.category) + '</select></label>' +
+          '<label>工作量<input class="input" data-field="quantity" maxlength="100" value="' + esc(refined.quantity || "") + '" placeholder="例如：小程序一期"></label>' +
+          '<label>预算<input class="input" data-field="budget" maxlength="100" value="' + esc(refined.budget || item.budget || "") + '" placeholder="沟通后确认"></label>' +
+          '<label>技术方向 / 负责人<input class="input" data-field="assignedTeam" maxlength="100" value="' + esc(item.assignedTeam || "") + '" placeholder="例如：小程序开发"></label>' +
+          '<label>交付区域<input class="input" data-field="zone" maxlength="100" value="' + esc(refined.zone || "义乌") + '"></label>' +
+          '<label>期望交付日期<input class="input" data-field="deadline" type="date" value="' + esc(refined.deadline || "") + '"></label>' +
+          '<label class="dispatch-fields__wide">执行说明 / 验收点<textarea data-field="description" maxlength="3000" rows="4" placeholder="写清楚技术人员要做什么、交付什么、怎么验收">' + esc(refined.description || "") + '</textarea></label></div>' +
+          '<div class="dispatch-editor__foot"><label>进度<select data-field="status">' + stages.map(function (stage) { return '<option value="' + stage[0] + '"' + (item.status === stage[0] ? " selected" : "") + '>' + stage[1] + '</option>'; }).join("") + '</select></label><button class="row-btn" type="button" data-act="dispatch:stage" data-id="' + esc(item.id) + '">更新阶段</button><span></span><button class="btn btn--sm btn--ghost" type="button" data-act="dispatch:refine" data-id="' + esc(item.id) + '">保存梳理</button>' +
+          (item.orderId ? '<span class="pill pill--ok">已进入接单大厅</span>' : '<button class="btn btn--sm btn--red" type="button" data-act="dispatch:send" data-id="' + esc(item.id) + '">梳理并派发</button>') + '</div></div>') + appRows + '</article>';
+      }).join("");
+    });
+  };
+
+  PAINT.dashboard = window.paintTraffic;
   VIEWS.dashboard = {
     html: function () {
       var paid = db.users.filter(function (u) { return u.plan !== "free" && u.status === "active"; });
@@ -374,14 +451,15 @@
       return '<div class="ahead">' +
         '<div><div class="ahead__kicker"><b>00</b><span>今日经营</span></div>' +
         "<h1>总览</h1>" +
-        '<p class="ahead__sub">查看用户、订阅、商家和内容。数据同步状态显示在页面顶部。</p></div>' +
+        '<p class="ahead__sub">查看访问、点击与注册趋势。</p></div>' +
         '<div class="ahead__actions">' +
         '<button class="btn btn--sm btn--ghost" type="button" data-go="articles">发一条资讯</button>' +
         '<button class="btn btn--sm btn--red" type="button" data-go="users">管理用户</button>' +
         "</div></div>" +
 
+        '<div id="trafficPanel">正在读取全站统计…</div><details><summary style="margin:24px 0 14px;cursor:pointer">订阅与运营记录（含演示数据）</summary>' +
         '<div class="kpis">' +
-        '<div class="kpi"><div class="kpi__label"><span>总用户</span><i>TOTAL</i></div>' +
+        '<div class="kpi"><div class="kpi__label"><span>订阅档案</span><i>TOTAL</i></div>' +
         '<div class="kpi__value">' + db.users.length + "</div>" +
         '<div class="kpi__foot">活跃 <b>' + db.users.filter(function (u) { return u.status === "active"; }).length + "</b> · 冻结 <b>" +
         db.users.filter(function (u) { return u.status === "frozen"; }).length + "</b></div></div>" +
@@ -390,7 +468,7 @@
         '<div class="kpi__foot">付费率 <b>' + (db.users.length ? Math.round((paid.length / db.users.length) * 100) : 0) + "%</b></div></div>" +
         '<div class="kpi"><div class="kpi__label"><span>近 12 日流水</span><i>GMV</i></div>' +
         '<div class="kpi__value">' + money(revenue) + "</div>" +
-        '<div class="kpi__foot kpi__up"><b>+23.4%</b> 较上周期</div></div>' +
+        '<div class="kpi__foot kpi__up">后台流水记录</div></div>' +
         '<div class="kpi"><div class="kpi__label"><span>待处理</span><i>TODO</i></div>' +
         '<div class="kpi__value">' + tasks + "</div>" +
         '<div class="kpi__foot">审核 <b>' + c.merchants + '</b> · 草稿 <b>' + c.articles + "</b> · 举报 <b>" + c.posts +
@@ -405,7 +483,7 @@
         '<span class="mono" style="color:var(--ink-40)">方案</span></div>' +
         '<div class="panel__body"><div class="dist">' + planRows + "</div>" +
         '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--ink-12);display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--ink-55)">' +
-        "<span>本月新增订阅</span><b style=\"font-family:var(--f-mono);color:var(--ink)\">" +
+        "<span>已支付订单</span><b style=\"font-family:var(--f-mono);color:var(--ink)\">" +
         db.orders.filter(function (o) { return o.status === "paid"; }).length + " 单</b></div></div></div>" +
         "</div>" +
 
@@ -423,7 +501,7 @@
         todoItem(2, "资讯草稿待发布", c.articles + " 篇 · 政策与选题", "articles", c.articles > 0) +
         todoItem(3, "社区举报待处理", c.posts + " 条 · 含广告与引流", "posts", c.posts > 0) +
         todoItem(4, "订阅到期提醒", db.users.filter(function (u) { return u.status === "expired"; }).length + " 位用户已过期", "users", false) +
-        "</div></div></div>";
+        "</div></div></div></details>";
     }
   };
 
@@ -809,6 +887,11 @@
           ["累计联系申请", leads, "近 30 日"]
         ]) +
 
+        '<div class="panel" id="ywPanel" style="margin-bottom:16px"><div class="panel__head"><div class="panel__title">义乌购商家权重</div><span class="muted">导入名录 54,421 家 · 权重 0–999，越高在搜索结果越靠前</span></div>' +
+        '<div class="filters"><label class="adm-search"><input type="search" placeholder="搜索义乌购店铺（店名/铺位/主营）" data-yw-q></label>' +
+        '<button class="btn btn--sm btn--ink" type="button" data-yw-go>搜索</button></div>' +
+        '<div id="ywResults" style="padding:4px 16px 14px"><p class="muted">先搜索店铺，再填写权重保存。</p></div></div>' +
+
         '<div class="panel"><div class="filters">' +
         '<label class="adm-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>' +
         '<input type="search" placeholder="搜索商家、铺位、负责人" data-f="q" value="' + esc(state.f.merchants.q) + '"></label>' +
@@ -830,6 +913,51 @@
         '</tr></thead><tbody id="mBody"></tbody></table></div></div>';
     }
   };
+
+  function wireYwWeights() {
+    var panel = document.getElementById("ywPanel");
+    if (!panel || panel.dataset.wired) return;
+    panel.dataset.wired = "1";
+    var input = panel.querySelector("[data-yw-q]");
+    var go = panel.querySelector("[data-yw-go]");
+    var box = document.getElementById("ywResults");
+    function run() {
+      var q = (input.value || "").trim();
+      box.innerHTML = '<p class="muted">搜索中…</p>';
+      fetch("/api/yiwugo/merchants?q=" + encodeURIComponent(q) + "&size=10", { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var items = (d && d.items) || [];
+          box.innerHTML = items.length ? items.map(function (m) {
+            return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)">' +
+              '<div style="flex:1;min-width:0"><strong>' + esc(m.name) + '</strong> <span class="muted">' + esc(m.zone) + " · " + esc(m.stall || "") + "</span></div>" +
+              '<input type="number" min="0" max="999" step="1" value="' + (m.weight || 0) + '" data-yw-weight="' + esc(m.id) + '" style="width:90px" aria-label="权重">' +
+              '<button class="row-btn" type="button" data-yw-save="' + esc(m.id) + '">保存</button></div>';
+          }).join("") : '<p class="muted">没有匹配的店铺。</p>';
+        })
+        .catch(function () { box.innerHTML = '<p class="muted">搜索失败，请重试。</p>'; });
+    }
+    go.addEventListener("click", run);
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    box.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-yw-save]");
+      if (!btn) return;
+      var id = btn.getAttribute("data-yw-save");
+      var inp = box.querySelector('[data-yw-weight="' + id + '"]');
+      var weight = Number(inp ? inp.value : 0);
+      if (!Number.isSafeInteger(weight) || weight < 0 || weight > 999) { toast("权重必须是 0–999 的整数"); return; }
+      btn.disabled = true;
+      fetch("/api/admin/yiwugo/weights", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: id, weight: weight })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        btn.disabled = false;
+        if (d && d.ok) toast("权重已保存：" + d.weight);
+        else toast((d && (d.message || d.msg)) || "保存失败");
+      }).catch(function () { btn.disabled = false; toast("保存失败，请重试"); });
+    });
+  }
 
   PAINT.merchants = function () {
     var f = state.f.merchants;
@@ -873,6 +1001,7 @@
 
     $("#mCount").textContent = rows.length;
     syncBatch("merchants");
+    wireYwWeights();
   };
 
   function openMerchant(id) {
@@ -1714,6 +1843,65 @@
         clearSel("merchants");
         PAINT.merchants();
         break;
+
+      case "dispatch:new":
+      case "dispatch:cancel": {
+        const panel=document.getElementById("newDispatch");
+        panel.hidden=act==="dispatch:cancel";
+        if(!panel.hidden)panel.querySelector("input").focus();
+        break;
+      }
+      case "dispatch:refresh":
+        PAINT.dispatch();
+        break;
+      case "dispatch:refine":
+      case "dispatch:send": {
+        var requestCardEl = viewEl.querySelector('[data-request-card="' + id + '"]');
+        if (!requestCardEl) break;
+        var payload = { action: act === "dispatch:send" ? "dispatch" : "refine" };
+        requestCardEl.querySelectorAll("[data-field]").forEach(function (input) { payload[input.dataset.field] = input.value.trim(); });
+        var actionButton = btn;
+        actionButton.disabled = true;
+        const zip=requestCardEl.querySelector("[data-material]")?.files[0];
+        const original=actionButton.textContent;
+        const upload=zip&&act==="dispatch:send"?window.uploadOrderZip("/api/admin/order-material",zip,actionButton):Promise.resolve(null);
+        upload.then(result=>{
+          if(result)payload.material=result.key;
+          return DB.request(id==="new"?"POST":"PATCH",id==="new"?"/api/admin/order-requests":"/api/admin/order-requests/"+encodeURIComponent(id),payload)}).catch(e=>({ok:false,message:e.message})).then(function (r) {
+          actionButton.textContent=original;
+          actionButton.disabled = false;
+          if (!r.ok) { toast(r.message || r.msg || "保存失败，请检查任务说明"); return; }
+          if(id==="new"){render();toast("已派发到接单大厅");return;}
+          toast(act === "dispatch:send" ? "已派发到接单大厅" : "需求已梳理保存");
+          PAINT.dispatch();
+        });
+        break;
+      }
+      case "dispatch:stage": {
+        var stageCard = viewEl.querySelector('[data-request-card="' + id + '"]');
+        if (!stageCard) break;
+        var stageValue = btn.dataset.next || stageCard.querySelector('[data-field="status"]').value;
+        DB.request("PATCH", "/api/admin/order-requests/" + encodeURIComponent(id), { action: "status", status: stageValue }).then(function (r) {
+          if (!r.ok) { toast(r.message || r.msg || "阶段更新失败"); return; }
+          toast("项目阶段已更新"); PAINT.dispatch();
+        });
+        break;
+      }
+      case "dispatch:assign":
+      case "dispatch:reject": {
+        var choiceButton = btn;
+        choiceButton.disabled = true;
+        DB.request("POST", "/api/admin/orders/" + encodeURIComponent(btn.dataset.orderId) + "/decision", {
+          action: act === "dispatch:assign" ? "accept" : "reject",
+          applicationId: btn.dataset.appId
+        }).then(function (r) {
+          choiceButton.disabled = false;
+          if (!r.ok) { toast(r.message || r.msg || "派单操作失败"); return; }
+          toast(act === "dispatch:assign" ? "已派给技术人员" : "申请已标记为暂不匹配");
+          PAINT.dispatch();
+        });
+        break;
+      }
 
       case "p:open": openProduct(id); break;
       case "p:new": openProduct(null); break;

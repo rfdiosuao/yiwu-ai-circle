@@ -123,7 +123,6 @@ a { color: inherit; }
     radial-gradient(90% 60% at 0% 100%, rgba(168, 128, 44, 0.28), transparent 60%),
     var(--night);
 }
-.ev__cover-logo { height: 34px; width: auto; margin-bottom: 18px; }
 .ev__cover-title { font-family: var(--f-serif); font-size: 2.5rem; line-height: 1.15; letter-spacing: -0.01em; }
 .ev__cover-sub { font-size: 1.0625rem; color: rgba(246, 243, 236, 0.82); }
 .ev__cover-meta { font-size: 0.9375rem; color: rgba(246, 243, 236, 0.75); white-space: pre-line; }
@@ -158,6 +157,46 @@ a { color: inherit; }
 @media (hover: hover) {
   .ev__cta:not(:disabled):hover { background: var(--red-deep); }
 }
+
+/* 科技蓝封面按原图比例排版，封面和表单共用蓝色操作按钮。 */
+.ev[data-cover-theme="tech"] {
+  --red: #2458d8;
+  --red-deep: #1644b5;
+  --red-soft: rgba(36, 88, 216, 0.08);
+  --cover-ratio: 0.6666667;
+  background: #091644;
+}
+.ev[data-cover-theme="tech"] .ev__bg {
+  inset: 0;
+  transform: none;
+  filter: none;
+  background: radial-gradient(ellipse at 50% 34%, #284d8a, #0b1b52 62%, #080e32);
+}
+.ev[data-cover-theme="tech"] .ev__cover {
+  background: linear-gradient(155deg, #153d7d, #0b174e 64%, #091135);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ev[data-cover-theme="tech"] .ev__card { transition-duration: 0.28s; }
+}
+.ev[data-cover-theme="tech"] .ev__stage {
+  width: min(440px, 100%, calc((100dvh - 32px) * var(--cover-ratio)));
+  height: auto;
+  aspect-ratio: var(--cover-ratio);
+}
+.ev[data-cover-theme="tech"] .ev__front {
+  background: #101d59;
+  border: 0;
+  box-shadow: 0 0 0 1px rgba(140, 200, 255, 0.22), 0 24px 60px -28px rgba(1, 7, 38, 0.8);
+}
+.ev[data-cover-theme="tech"] .ev__front-bar {
+  padding-top: 28px;
+  background: linear-gradient(180deg, transparent, rgba(8, 18, 74, 0.72));
+}
+.ev[data-cover-theme="tech"] .ev__cta:not(:disabled) {
+  box-shadow: 0 10px 28px -12px rgba(47, 118, 255, 0.85);
+}
+.ev[data-cover-theme="tech"] :focus-visible { outline-color: var(--red); }
+.ev[data-cover-theme="tech"] .ev__front :focus-visible { outline-color: #bae6ff; }
 
 /* ---------- 背面：报名表 ---------- */
 .ev__back {
@@ -809,3 +848,20 @@ html.inv-lock, html.inv-lock body { overflow: hidden; }
 .ev__privacy summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; cursor: pointer; font-weight: 600; color: var(--ink); }
 .ev__privacy ul { margin: 0; padding: 0 14px 14px 30px; display: grid; gap: 6px; }
 .ev__privacy b { color: var(--ink); }
+
+.language-toggle--floating {
+  position: fixed;
+  z-index: 100;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  min-width: 44px;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid rgba(23, 21, 15, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #17150f;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.14);
+  font: 600 13px/1 system-ui, sans-serif;
+  cursor: pointer;
+}

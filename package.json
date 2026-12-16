@@ -11,5 +11,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@alicloud/dypnsapi20170525": "^3.0.0"
   }
 }

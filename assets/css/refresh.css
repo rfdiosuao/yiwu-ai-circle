@@ -69,7 +69,6 @@ body {
   --btn-bd: var(--ink-20);
 }
 @media (hover: hover) { .btn--ghost:hover { --btn-bd: var(--ink-40); box-shadow: var(--shadow-soft); } }
-.btn--paper { --btn-bd: var(--ink-20); }
 .btn--sm { height: 36px; border-radius: 9px; }
 .btn--lg { height: 52px; border-radius: 12px; }
 
@@ -126,7 +125,6 @@ body {
   color: var(--ink-70);
 }
 .tag--red { background: var(--red-soft); color: var(--red); }
-.tag--ink { background: var(--ink); color: var(--paper); }
 .tag--teal { background: rgba(20, 98, 90, 0.09); color: var(--teal); }
 
 .chip { background: var(--card); border-color: var(--line-strong); }

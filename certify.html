@@ -4,14 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f6f3ec">
-<title>商家认证 · 义乌AI圈</title>
-<meta name="description" content="义乌AI圈商家认证：营业执照与档口实拍双验证，一次性认证费，通过后进入认证商家名录。">
-<link rel="icon" type="image/png" href="assets/img/logo-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/styles.css?v=10">
-<link rel="stylesheet" href="assets/css/pages.css?v=10">
-<link rel="stylesheet" href="assets/css/auth.css?v=10">
-<link rel="stylesheet" href="assets/css/refresh.css?v=10">
-<link rel="stylesheet" href="assets/css/mobile.css?v=10">
+<title>商家入驻与认证 | 义乌AI圈</title>
+<meta name="description" content="义乌AI圈商家认证：营业执照与档口实拍双验证，基础会员 / 月，通过后进入认证商家名录。">
+<link rel="stylesheet" href="assets/css/styles.css?v=25">
+<link rel="stylesheet" href="assets/css/pages.css?v=26">
+<link rel="stylesheet" href="assets/css/auth.css?v=25">
+<link rel="stylesheet" href="assets/css/refresh.css?v=25">
+<link rel="stylesheet" href="assets/css/mobile.css?v=25">
+<link rel="canonical" href="https://yiwuai.homes/certify.html">
+<meta property="og:url" content="https://yiwuai.homes/certify.html"><meta property="og:title" content="商家入驻与认证 | 义乌AI圈">
+<link rel="stylesheet" href="assets/css/navigation1214.css?v=1214">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64" type="image/x-icon">
+<link rel="icon" href="/assets/img/logo-icon.png" sizes="128x128" type="image/png">
 </head>
 <body data-page="merchants" class="has-tabbar">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -19,7 +23,7 @@
 <header class="masthead">
   <div class="wrap masthead__inner">
     <a class="brand" href="index.html" aria-label="义乌AI圈首页">
-      <img class="brand__logo" src="assets/img/logo.png?v=2" alt="义乌AI圈">
+      <img class="brand__logo" src="assets/img/logo.png?v=3" alt="义乌AI圈">
     </a>
     <nav class="nav" aria-label="主导航">
       <a href="index.html" data-nav="home"><i>01</i>首页</a>
@@ -27,6 +31,7 @@
       <a href="products.html" data-nav="products"><i>03</i>AI 工具</a>
       <a href="merchants.html" data-nav="merchants"><i>04</i>商家</a>
       <a href="events.html" data-nav="events"><i>05</i>活动</a>
+      <a href="orders.html" data-nav="orders"><i>06</i>接单</a>
     </nav>
     <div class="head-actions">
       <a class="btn btn--sm btn--ink" href="login.html?redirect=certify.html" data-auth-entry>登录 / 入场</a>
@@ -58,8 +63,8 @@
       <p class="page-head__sub">营业执照 + 档口实拍双验证。通过后进入认证商家名录，买家可直接解锁联系方式。</p>
     </div>
     <div class="page-head__stats">
-      <div class="pstat"><b>¥99</b><span>一次性认证费</span></div>
-      <div class="pstat"><b>永久</b><span>认证有效期</span></div>
+      <div class="pstat"><b>¥199</b><span>基础会员 / 月</span></div>
+      <div class="pstat"><b>1 个月</b><span>单次购买 · 不自动续费</span></div>
       <div class="pstat"><b>1 日</b><span>审核时效</span></div>
       <a class="btn btn--ghost btn--sm" href="merchants.html">看认证名录 <span class="arrow">→</span></a>
     </div>
@@ -69,7 +74,7 @@
 <main class="wrap cert" id="main" tabindex="-1">
 
   <ol class="cert-steps" aria-label="认证流程">
-    <li class="cert-steps__i" data-step-dot="auth"><b>01</b> 确认手机号</li>
+    <li class="cert-steps__i" data-step-dot="auth"><b>01</b> 确认账号</li>
     <li class="cert-steps__i" data-step-dot="apply"><b>02</b> 填写档口资料</li>
     <li class="cert-steps__i" data-step-dot="pay"><b>03</b> 支付认证费</li>
     <li class="cert-steps__i" data-step-dot="done"><b>04</b> 认证生效</li>
@@ -83,28 +88,10 @@
       <section class="cert__panel" data-step="auth" hidden>
         <div class="cert__head">
           <span class="mono">STEP 01 · 身份确认</span>
-          <h2>先用手机号确认身份</h2>
-          <p>认证凭证绑定手机号，付款与开证都在同一身份下完成。换号需重新认证。</p>
+          <h2>登录后申请入驻</h2>
+          <p>使用邮箱或手机号登录，认证权益绑定当前账号。</p>
         </div>
-        <form class="cert-form" data-auth-form novalidate>
-          <div class="field field--full">
-            <label class="label" for="cPhone">手机号 <span>+86</span></label>
-            <input class="input" id="cPhone" name="phone" type="tel" inputmode="numeric" maxlength="11" placeholder="11 位手机号" autocomplete="tel">
-            <p class="field-error" data-err="phone"></p>
-          </div>
-          <div class="field field--full">
-            <div class="label">
-              <label for="cCode">验证码</label>
-              <button class="otp-send" type="button" data-send-code>获取验证码</button>
-            </div>
-            <input class="input" id="cCode" name="code" type="text" inputmode="numeric" maxlength="6" placeholder="6 位验证码" autocomplete="one-time-code">
-            <p class="field-error" data-err="code"></p>
-          </div>
-          <div class="cert-form__foot field--full">
-            <p class="cert__hint" data-auth-hint>演示模式：验证码固定为 123456</p>
-            <button class="btn btn--ink" type="submit" data-auth-submit>下一步 · 填写资料 <span class="arrow">→</span></button>
-          </div>
-        </form>
+        <a class="btn btn--ink" href="login.html?redirect=certify.html">前往登录 <span class="arrow">→</span></a>
       </section>
 
       <!-- 步骤二：档口资料 -->
@@ -168,7 +155,7 @@
           </div>
           <div class="cert-form__foot field--full">
             <button class="btn btn--ghost btn--sm" type="button" data-back-auth>返回上一步</button>
-            <button class="btn btn--ink" type="submit" data-apply-submit>提交并去支付 ¥99 <span class="arrow">→</span></button>
+            <button class="btn btn--ink" type="submit" data-apply-submit>提交并去支付 ¥199 <span class="arrow">→</span></button>
           </div>
         </form>
       </section>
@@ -177,8 +164,8 @@
       <section class="cert__panel" data-step="pay" hidden>
         <div class="cert__head">
           <span class="mono">STEP 03 · 支付认证费</span>
-          <h2>支付 <span data-pay-price>¥99</span> 认证费</h2>
-          <p>支付完成后点「我已支付」刷新状态，认证即时生效，无需等待审核。</p>
+          <h2>开通<span data-plan-name>基础会员</span> · <span data-pay-price>¥199</span></h2>
+          <p><span data-cert-duration>1 个月</span>，单次购买，不自动续费。</p>
         </div>
 
         <div class="cert__pay">
@@ -189,8 +176,8 @@
             <dl class="cert__meta">
               <div><dt>商家</dt><dd data-pay-shop>—</dd></div>
               <div><dt>铺位</dt><dd data-pay-stall>—</dd></div>
-              <div><dt>金额</dt><dd><b data-pay-amount>¥99</b> · 一次性</dd></div>
-              <div><dt>有效期</dt><dd>永久有效</dd></div>
+              <div><dt>金额</dt><dd><b data-pay-amount>¥199</b> · 单次购买</dd></div>
+              <div><dt>会员期限</dt><dd data-cert-duration>1 个月</dd></div>
             </dl>
             <a class="btn btn--red" data-pay-link href="#" target="_blank" rel="noopener">去支付 <span class="arrow">→</span></a>
             <button class="btn btn--ghost btn--sm" type="button" data-refresh>我已支付，刷新状态</button>
@@ -206,7 +193,7 @@
         <div class="cert__seal" aria-hidden="true">认证<br>YIWU</div>
         <span class="mono">STEP 04 · 认证生效</span>
         <h2 data-done-shop>你的档口已通过认证</h2>
-        <p class="cert__done-sub">认证永久有效。买家现在可以在商家名录里看到你并解锁联系方式。</p>
+        <p class="cert__done-sub">会员权益有效期为一个月，可在到期后重新购买。买家现在可以在商家名录里看到你并解锁联系方式。</p>
         <dl class="cert__meta cert__meta--done">
           <div><dt>认证编号</dt><dd class="mono" data-done-no>—</dd></div>
           <div><dt>所在区域</dt><dd data-done-zone>—</dd></div>
@@ -222,15 +209,29 @@
     </div>
 
     <aside class="cert__aside">
+      <div class="cert__plan-options" role="group" aria-label="选择会员档位">
+        <button class="cert__plan is-selected" type="button" data-plan-select="basic" aria-pressed="true">
+          <span><b>基础会员</b><small>入驻展示与基础服务</small></span><strong>¥199<small> / 月</small></strong>
+        </button>
+        <button class="cert__plan" type="button" data-plan-select="premium" aria-pressed="false">
+          <span><b>高级会员</b><small>更高检索权重 · 派单权益 · NFC 定制卡</small></span><strong>¥999<small> / 月</small></strong>
+        </button>
+      </div>
       <div class="cert__price-card">
-        <span class="mono">认证费</span>
-        <div class="cert__price"><b>¥99</b><span>一次性</span></div>
-        <p>付款一次，认证永久有效。同一手机号不需重复购买。</p>
-        <ul class="cert__benefits">
+        <span class="mono">会员权益 · <span data-plan-name>基础会员</span></span>
+        <div class="cert__price"><b data-cert-price>¥199</b><span> / 月</span></div>
+        <p><span data-plan-name>基础会员</span> · 单次购买一个月，不自动续费。</p>
+        <ul class="cert__benefits" data-benefits-basic>
           <li>认证徽章 + 商家名录展示</li>
           <li>买家解锁联系方式，直接加微信</li>
-          <li>优先进入订单撮合与线下据点推荐</li>
-          <li>后台可查认证状态与铺位档案</li>
+          <li>基础检索展示与平台服务</li>
+          <li>后台可查会员状态与铺位档案</li>
+        </ul>
+        <ul class="cert__benefits" data-benefits-premium hidden>
+          <li>包含基础会员全部权益</li>
+          <li>更高检索权重，更容易被搜到</li>
+          <li>优先需求派单权益</li>
+          <li>义乌 AI 圈 NFC 定制卡（运营联系发放）</li>
         </ul>
       </div>
       <div class="cert__note">
@@ -252,11 +253,11 @@
     <div class="foot__top">
       <div class="foot__brand">
         <a class="brand" href="index.html" aria-label="义乌AI圈首页">
-          <img class="brand__logo brand__logo--light" src="assets/img/logo-light.png?v=2" alt="义乌AI圈">
+          <img class="brand__logo brand__logo--light" src="assets/img/logo-light.png?v=3" alt="义乌AI圈">
         </a>
         <p class="foot__slogan">一鼓通天下，智联新义乌。</p>
         <p class="foot__tagline">让每个档口都有一支 AI 团队。供应链直联、工具共建、订单撮合。</p>
-        <a class="btn btn--red btn--sm brand__cta" href="login.html">手机号入场 <span class="arrow">→</span></a>
+        <a class="btn btn--red btn--sm brand__cta" href="login.html">登录 <span class="arrow">→</span></a>
       </div>
       <div class="foot__col">
         <h4>逛圈子</h4>
@@ -270,7 +271,7 @@
         <h4>账号与服务</h4>
         <ul>
           <li><a href="login.html">登录 / 注册</a></li>
-          <li><a href="certify.html">商家认证 ¥99</a></li>
+          <li><a href="certify.html">商家认证 ¥199</a></li>
           <li><a href="legal.html#rules">社区公约</a></li>
           <li><a href="admin.html">运营后台（演示）</a></li>
         </ul>
@@ -303,12 +304,14 @@
   <a class="tabbar__item" href="posts.html" data-tab="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10H9.5L5.5 19v-3.5H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>社区</span></a>
   <a class="tabbar__item" href="products.html" data-tab="products"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/></svg><span>工具</span></a>
   <a class="tabbar__item" href="merchants.html" data-tab="merchants" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4.5h13L20 9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.7 2.5s2.6-1.1 2.6-2.5c0 1.4 1.1 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1 2.5 2.6 2.5S20 10.9 20 9.5"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4.5h4V20"/></svg><span>商家</span></a>
-  <a class="tabbar__item" href="login.html?redirect=profile.html" data-tab="profile" data-my-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></svg><span>我的</span></a>
+  <a class="tabbar__item" href="events.html" data-tab="events"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4"/></svg><span>活动</span></a>
+  <a class="tabbar__item" href="orders.html" data-tab="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z"/><path d="M8 7V5a4 4 0 0 1 8 0v2M8 12h8"/></svg><span>接单</span></a><a class="tabbar__item" href="login.html?redirect=profile.html" data-tab="profile" data-my-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></svg><span>我的</span></a>
 </nav>
 
-<script src="assets/js/config.js?v=10" defer></script>
-<script src="assets/js/auth.js?v=10" defer></script>
-<script src="assets/js/site.js?v=10" defer></script>
-<script src="assets/js/cert.js?v=10" defer></script>
+<script src="assets/js/i18n.js?v=12142" defer></script>
+<script src="assets/js/config.js?v=12131" defer></script>
+<script src="assets/js/auth.js?v=12150" defer></script>
+<script src="assets/js/site.js?v=12141" defer></script>
+<script src="assets/js/cert.js?v=12141" defer></script>
 </body>
 </html>

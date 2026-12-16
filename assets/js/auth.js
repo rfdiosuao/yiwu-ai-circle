@@ -6,6 +6,8 @@
 (function () {
   "use strict";
 
+  function english() { return Boolean(window.YW && window.YW.i18n && window.YW.i18n.language() === "en"); }
+
   var K = {
     session: "ywai.session.v1",
     users: "ywai.users.v1",
@@ -71,7 +73,7 @@
   var listeners = [];
 
   function normalizeSession(s) {
-    if (!s || !s.phone || !s.exp) return null;
+    if (!s || (!s.phone && !s.email) || !s.exp) return null;
     if (Date.now() > s.exp) {
       store.del(K.session);
       return null;
@@ -88,7 +90,9 @@
     var session = {
       token: uid(),
       userId: user.userId || "",
+      avatarKey: user.avatarKey || "",
       phone: user.mobile || user.phone,
+      email: user.email || "",
       nickname: user.nickname,
       tone: user.tone || 0,
       at: Date.now(),
@@ -139,8 +143,10 @@
     if (!u) return null;
     return {
       userId: u.userId,
+      avatarKey: u.avatarKey || "",
       phone: u.mobile || u.phone,
       mobile: u.mobile || u.phone,
+      email: u.email || "",
       nickname: u.nickname,
       tone: u.tone || 1,
       hasPassword: !!u.hasPassword
@@ -152,6 +158,13 @@
     if (lastUser && lastUser.phone === phone && !lastUser.isNew) return lastUser;
     var s = getSession();
     if (s && s.phone === phone) return s;
+    return null;
+  }
+
+  function findUserByEmail(email) {
+    if (lastUser && lastUser.email === email && !lastUser.isNew) return lastUser;
+    var s = getSession();
+    if (s && s.email === email) return s;
     return null;
   }
 
@@ -265,6 +278,32 @@
     });
   }
 
+  var RE_EMAIL = /^[^\s@<>()",;:\\]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,24}$/;
+  function validateEmail(v) {
+    v = String(v || "").trim().toLowerCase();
+    if (!v) return { ok: false, msg: "请输入邮箱地址" };
+    if (!RE_EMAIL.test(v)) return { ok: false, msg: "邮箱格式不正确，请检查后重试" };
+    return { ok: true, value: v };
+  }
+
+  function requestEmailCode(email) {
+    return api("POST", "/api/auth/email/send", { email: email }).then(function (r) {
+      if (!r.ok) return { ok: false, msg: r.msg || "验证码发送失败" };
+      if (r.demoCode) return { ok: true, code: r.demoCode, exp: 5 * 60 * 1000 };
+      return { ok: true, real: true, exp: Math.round((Number(r.expire) || 300) / 60) };
+    });
+  }
+
+  function verifyEmailCode(email, code, remember) {
+    if (!RE_CODE.test(code)) return Promise.resolve({ ok: false, msg: "请输入 6 位数字验证码" });
+    return api("POST", "/api/auth/email/session", { email: email, code: code, remember: remember !== false }).then(function (r) {
+      if (!r.ok) return { ok: false, msg: r.msg || "验证码不正确", locked: r.error === "locked" };
+      lastUser = toLocalUser(r.user);
+      lastUser.isNew = !!r.isNew;
+      return { ok: true, user: lastUser, isNew: !!r.isNew };
+    });
+  }
+
   function loginWithPassword(phone, pw, remember) {
     return api("POST", "/api/auth/password", { phone: phone, password: pw, remember: remember !== false }).then(function (r) {
       if (!r.ok) return { ok: false, msg: r.msg || "登录失败", locked: r.error === "locked" };
@@ -279,7 +318,7 @@
       var cached = getSession();
       if (r.ok && r.user) {
         var u = toLocalUser(r.user);
-        if (!cached || cached.phone !== u.phone || cached.nickname !== u.nickname || cached.tone !== u.tone || cached.userId !== u.userId) {
+        if (!cached || cached.phone !== u.phone || (cached.email || "") !== (u.email || "") || cached.nickname !== u.nickname || cached.tone !== u.tone || cached.userId !== u.userId || cached.avatarKey !== u.avatarKey) {
           signIn(u, cached ? cached.remember : true);
         }
         return getSession();
@@ -379,14 +418,47 @@
       if (value().length === boxes.length) onComplete(value());
     }
 
+    function insert(text, i, fullOnly) {
+      var raw = String(text || "").normalize("NFKC").trim();
+      var matches = raw.match(/(?<!\d)\d{6}(?!\d)/g);
+      var digits = matches && matches.length === 1 ? matches[0] : /^[\d\s-]+$/.test(raw) ? raw.replace(/\D/g,"") : "";
+      if (!digits || digits.length > boxes.length || (fullOnly && digits.length !== boxes.length)) return false;
+      if (digits.length === boxes.length) {
+        i = 0;
+        boxes.forEach(function(b){ b.value = ""; });
+      }
+      fill(i, digits);
+      return true;
+    }
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      var paste = document.createElement("button");
+      paste.type = "button";
+      paste.className = "otp-send";
+      paste.style.cssText = "display:block;margin:10px 0 0 auto;font-size:13px";
+      function caption(failed) {
+        paste.textContent = document.documentElement.lang === "en" ?
+          (failed ? "Long press a box to paste" : "Paste code") :
+          (failed ? "请长按任意一格粘贴" : "粘贴验证码");
+      }
+      caption(false);
+      document.addEventListener("ywai:languagechange",function(){caption(false);});
+      paste.onclick = async function(){
+        paste.disabled = true;
+        try {
+          var text = await navigator.clipboard.readText();
+          if (wrap.getClientRects().length) caption(!insert(text,0,true));
+        } catch (_) { caption(true); }
+        finally { paste.disabled = false; }
+      };
+      wrap.after(paste);
+    }
     boxes.forEach(function (box, i) {
-      box.addEventListener("input", function () {
-        var v = box.value.replace(/\D/g, "");
-        if (!v) { box.value = ""; return; }
-        if (v.length > 1) { box.value = ""; fill(i, v); return; }
-        box.value = v;
-        if (i < boxes.length - 1) boxes[i + 1].focus();
-        if (value().length === boxes.length) onComplete(value());
+      box.maxLength = 32;
+      box.autocomplete = "one-time-code";
+      box.addEventListener("input", function (e) {
+        var raw = e.data && e.data.length >= 6 ? e.data : box.value;
+        box.value = "";
+        insert(raw,i,false);
       });
 
       box.addEventListener("keydown", function (e) {
@@ -404,12 +476,9 @@
       });
 
       box.addEventListener("paste", function (e) {
+        if (!e.clipboardData) return;
         e.preventDefault();
-        var t = (e.clipboardData || window.clipboardData).getData("text") || "";
-        var digits = t.replace(/\D/g, "").slice(0, boxes.length);
-        if (!digits) return;
-        boxes.forEach(function (b) { b.value = ""; });
-        fill(0, digits);
+        insert(e.clipboardData.getData("text/plain"), i, false);
       });
 
       box.addEventListener("focus", function () {
@@ -440,7 +509,7 @@
     if (btn.dataset.timer) clearInterval(Number(btn.dataset.timer));
     var end = Date.now() + seconds * 1000;
     btn.disabled = true;
-    btn.textContent = "重新获取 " + seconds + "s";
+    btn.textContent = english() ? "Resend in " + seconds + "s" : "重新获取 " + seconds + "s";
     var t = setInterval(function () {
       var left = Math.ceil((end - Date.now()) / 1000);
       if (left <= 0) {
@@ -449,7 +518,7 @@
         btn.textContent = label || "获取验证码";
         return;
       }
-      btn.textContent = "重新获取 " + left + "s";
+      btn.textContent = english() ? "Resend in " + left + "s" : "重新获取 " + left + "s";
     }, 250);
     btn.dataset.timer = t;
   }
@@ -524,14 +593,24 @@
         el.textContent = session.nickname;
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-user-phone]"), function (el) {
-        el.textContent = "+86 " + maskPhone(session.phone);
+        el.textContent = session.phone ? "+86 " + maskPhone(session.phone) : session.email || "";
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-user-avatar]"), function (el) {
         el.textContent = (session.nickname || "义").slice(0, 1);
         el.className = "avatar avatar--sm" + (TONES[session.tone] ? " " + TONES[session.tone] : "");
+        if (/^[a-f0-9]{24}$/.test(session.avatarKey || "")) {
+          const image = new Image();
+          image.alt = "";
+          image.style.cssText = "display:block;width:100%;height:100%;border-radius:50%;object-fit:cover";
+          image.onerror = function(){
+            if (image.parentNode === el) el.textContent = (session.nickname || "义").slice(0,1);
+          };
+          el.replaceChildren(image);
+          image.src = "/api/auth/avatar?v=" + session.avatarKey;
+        }
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-my-home]"), function (el) {
-        el.setAttribute("href", "profile.html");
+        el.setAttribute("href", session.userId ? "profile.html?id=" + encodeURIComponent(session.userId) : "profile.html");
       });
     }
     document.documentElement.classList.toggle("is-authed", !!session);
@@ -700,13 +779,9 @@
         var user = r.user;
         if (r.isNew) user = upsertUser(v.value, { nickname: user.nickname, tone: user.tone });
         signIn(user, true);
-        setStatus(el, "ok", "登录成功，欢迎回来，" + user.nickname);
-        setTimeout(function () {
-          closeModal(el);
-          toast("已入场 · " + user.nickname);
-          if (typeof gateCallback === "function") gateCallback(user);
-          gateCallback = null;
-        }, 520);
+        closeModal(el);
+        gateCallback=null;
+        window.location.replace("profile.html?id="+encodeURIComponent(user.userId));
       });
     }
   }
@@ -785,6 +860,10 @@
     passwordScore: passwordScore,
     requestCode: requestCode,
     verifyCode: verifyCode,
+    validateEmail: validateEmail,
+    requestEmailCode: requestEmailCode,
+    verifyEmailCode: verifyEmailCode,
+    findUserByEmail: findUserByEmail,
     smsMode: SMS_MODE,
     loginWithPassword: loginWithPassword,
     saveMe: saveMe,

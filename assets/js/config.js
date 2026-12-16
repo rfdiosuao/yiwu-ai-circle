@@ -6,7 +6,7 @@
 window.YW_CONFIG = {
   sms: {
     // "demo"：本地演示，验证码显示在提示条；"api"：调用后端发真实验证码
-    mode: "demo",
+    mode: "api",
 
     // POST { phone: "13800138000" } -> { ok: true, expire: 300 }
     // 失败返回 { ok: false, msg: "错误提示" }

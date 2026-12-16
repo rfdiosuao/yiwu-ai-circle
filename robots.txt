@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /login.html
+Disallow: /api/admin/
+Disallow: /api/auth/
+Disallow: /api/merchants/
+Disallow: /api/profiles/me
+Disallow: /api/order-requests/mine
+Disallow: /api/orders/mine
+
+Sitemap: https://yiwuai.homes/sitemap.xml

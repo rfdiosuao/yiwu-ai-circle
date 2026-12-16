@@ -28,11 +28,16 @@
   var isWeChat = /MicroMessenger/i.test(navigator.userAgent);
   var reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  function english() { return Boolean(window.YW && window.YW.i18n && window.YW.i18n.language() === "en"); }
+  function translate(value) { return window.YW && window.YW.i18n ? window.YW.i18n.t(value) : value; }
+
   var match = location.pathname.match(/^\/e\/([a-z0-9-]{1,40})\/?$/);
   var slug = match ? match[1] : new URLSearchParams(location.search).get("e") || "";
   var STORE_KEY = "ywai.ev." + slug;
   var MUSIC_KEY = "ywai.ev.music." + slug;
   var ev = null;
+  var receipt = loadReceipt();
+  var registration = null;
   var flipped = false;
   var member = null;       /* 已登录会员的报名资料：{ phone（打码）, name, email, company } */
   var memberMode = false;  /* 用登录账号报名：手机号不可改，以账号为准 */
@@ -64,33 +69,47 @@
   /* 有结束时间：同一天写成 14:00-17:00，跨天写成「至 12月21日（周一）17:00」 */
   function withEnd(text, start, end) {
     if (!text || !end) return text;
-    var a = new Date(start);
-    var b = new Date(end);
+    var a = new Date(start + ":00Z");
+    var b = new Date(end + ":00Z");
     if (isNaN(b.getTime()) || b <= a) return text;
-    var hm = String(b.getHours()).padStart(2, "0") + ":" + String(b.getMinutes()).padStart(2, "0");
-    return text + (a.toDateString() === b.toDateString() ? "-" + hm : " 至 " + fmtTime(end));
+    var hm = String(b.getUTCHours()).padStart(2, "0") + ":" + String(b.getUTCMinutes()).padStart(2, "0");
+    var en = window.YW && window.YW.i18n && window.YW.i18n.language() === "en";
+    return text + (start.slice(0, 10) === end.slice(0, 10) ? "-" + hm : (en ? " to " : " 至 ") + fmtTime(end));
   }
 
   function fmtTime(v) {
     if (!v) return "";
-    var d = new Date(v);
+    var d = new Date(v + ":00Z");
     if (isNaN(d.getTime())) return "";
-    var week = "日一二三四五六".charAt(d.getDay());
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日（周" + week + "）" +
-      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    if (window.YW && window.YW.i18n && window.YW.i18n.language() === "en") {
+      return new Intl.DateTimeFormat("en-US", {
+        month: "short", day: "numeric", weekday: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+        hourCycle: "h23", timeZone: "UTC"
+      }).format(d);
+    }
+    var week = "日一二三四五六".charAt(d.getUTCDay());
+    return (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日（周" + week + "）" +
+      String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
   }
 
   var toastTimer = null;
   function toast(msg) {
-    toastEl.textContent = msg;
+    toastEl.textContent = translate(msg);
     toastEl.classList.add("is-on");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.classList.remove("is-on"); }, 2600);
   }
 
-  function saved() {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) { return null; }
+  function loadReceipt() {
+    try {
+      var value = localStorage.getItem(STORE_KEY);
+      if (/^[A-Za-z0-9_-]{43}$/.test(value || "")) return value;
+      if (value !== null) localStorage.removeItem(STORE_KEY);
+    } catch (e) {}
+    return "";
   }
+
+  function saved() { return registration; }
 
   function api(method, url, body) {
     return fetch(url, {
@@ -117,14 +136,15 @@
     back.inert = !toBack;
     front.setAttribute("aria-hidden", toBack ? "true" : "false");
     back.setAttribute("aria-hidden", toBack ? "false" : "true");
-    setTimeout(function () {
+    requestAnimationFrame(function () {
+      if (flipped !== toBack) return;
       if (toBack) {
         var done = $("[data-done]");
         (done.hidden ? $("[data-title]") : done).focus({ preventScroll: true });
       } else {
         ctaBtn.focus({ preventScroll: true });
       }
-    }, 80);
+    });
   }
 
   ctaBtn.addEventListener("click", function () { startMusic(); flip(true); });
@@ -218,7 +238,7 @@
     var errors = {};
     if (!v.account && !/^1[3-9]\d{9}$/.test(v.phone)) errors.phone = "请输入 11 位手机号";
     ["name", "email", "company", "project"].forEach(function (k) {
-      if (ev.fields[k] === "required" && !v[k]) errors[k] = "请填写" + FIELD_LABEL[k];
+      if (ev.fields[k] === "required" && !v[k]) errors[k] = english() ? "Please enter " + translate(FIELD_LABEL[k]) : "请填写" + FIELD_LABEL[k];
     });
     if (v.email && !EMAIL.test(v.email)) errors.email = "邮箱格式不正确，例如 name@example.com";
     if (!v.consent) errors.consent = "请先勾选同意，我们才能收集报名信息";
@@ -252,6 +272,9 @@
   });
 
   function submitSignup(v, btn, errEl) {
+    if (checkExpiry()) return;
+    if (btn.disabled) return;
+    if (receipt) v.receipt = receipt;
     var label = btn.textContent;
     btn.disabled = true;
     btn.textContent = "提交中…";
@@ -259,11 +282,9 @@
       btn.disabled = false;
       btn.textContent = label;
       if (r.ok) {
-        try {
-          localStorage.setItem(STORE_KEY, JSON.stringify({
-            name: v.name, phone: v.account && member ? member.phone : v.phone, email: v.email, company: v.company, project: v.project, at: Date.now()
-          }));
-        } catch (err) {}
+        receipt = r.receipt;
+        registration = r.registration;
+        try { localStorage.setItem(STORE_KEY, receipt); } catch (err) {}
         if (member) ["name", "email", "company"].forEach(function (k) { if (v[k]) member[k] = v[k]; });
         showDone(r.updated, r.mail === "queued" ? v.email : "");
         return;
@@ -328,17 +349,42 @@
     showMemberCard(false);
   }
 
-  function loadMember() {
-    api("GET", "/api/events/" + encodeURIComponent(slug) + "/me").then(function (r) {
-      if (!r.ok || !r.member) return;
-      member = r.member;
-      memberMode = true;
-      /* 这个账号已经报过名（比如换了手机或清了缓存）：照样显示「你已报名」 */
-      if (r.lead && !saved()) {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.assign({ phone: member.phone, at: Date.now() }, r.lead))); } catch (err) {}
+  function loadRegistration() {
+    var endpoint = "/api/events/" + encodeURIComponent(slug);
+    var guest = receipt
+      ? api("POST", endpoint + "/registration", { receipt: receipt })
+      : Promise.resolve({});
+    return Promise.all([api("GET", endpoint + "/me"), guest]).then(function (results) {
+      var account = results[0];
+      if (account.ok && account.member) {
+        member = account.member;
+        memberMode = true;
+        registration = account.lead;
+      } else if (results[1].ok) {
+        registration = results[1].registration;
       }
-      applyMember();
-      paintState();
+    });
+  }
+
+  function loadScript(url) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = url;
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+
+  function prepareArtwork() {
+    var mode = params.get("poster") ? "poster" : ev.invite && params.get("invite") ? "letter" : "";
+    if (!mode) return;
+    loadScript("/assets/js/invite.js?v=7").then(function () {
+      if (mode === "poster" || ev.invite.style === "tech") return loadScript("/assets/js/invite-tech.js?v=4");
+    }).then(function () {
+      openInvite(mode);
+    }).catch(function () {
+      toast("暂时无法生成图片，请刷新后重试");
     });
   }
 
@@ -363,13 +409,16 @@
     var s = saved();
     form.hidden = true;
     $("[data-done]").hidden = false;
-    $("[data-done-title]").textContent = updated ? "报名信息已更新" : "报名成功";
-    $("[data-done-text]").textContent = (s && s.name ? s.name + "，" : "") +
-      "我们已经收到你的报名" + (ev.startAt ? "，" + fmtTime(ev.startAt) + "现场见" : "") + "。";
+    $("[data-done-title]").textContent = translate(updated ? "报名信息已更新" : "报名成功");
+    $("[data-done-text]").textContent = english()
+      ? (s && s.name ? s.name + ", " : "") + "We've received your registration" + (ev.startAt ? ". See you " + fmtTime(ev.startAt) : ".")
+      : (s && s.name ? s.name + "，" : "") + "我们已经收到你的报名" + (ev.startAt ? "，" + fmtTime(ev.startAt) + "现场见" : "") + "。";
     var mailed = $("[data-done-mail]");
     mailed.hidden = !mailedTo;
-    mailed.textContent = mailedTo ? "活动邀请函正在发往 " + mailedTo + "，几分钟内没收到的话，看看垃圾邮件箱。" : "";
-    ctaLabel.textContent = "已报名 · 查看";
+    mailed.textContent = mailedTo
+      ? (english() ? "Your invitation is being sent to " + mailedTo + ". Check your spam folder if it doesn't arrive soon." : "活动邀请函正在发往 " + mailedTo + "，几分钟内没收到的话，看看垃圾邮件箱。")
+      : "";
+    ctaLabel.textContent = translate("已报名 · 查看");
     $("[data-done]").focus({ preventScroll: true });
   }
 
@@ -384,7 +433,7 @@
   });
 
   $("[data-share]").addEventListener("click", function () {
-    var url = location.origin + "/e/" + slug;
+    var url = ev.url;
     if (/MicroMessenger/i.test(navigator.userAgent)) {
       toast("点右上角「···」发送给朋友");
       return;
@@ -428,6 +477,7 @@
   function moreText(data) {
     var a = data.agenda && data.agenda.length;
     var t = data.talks && data.talks.length;
+    if (english()) return a && t ? ", including the agenda and " + t + " topics" : a ? ", including the agenda" : t ? ", including " + t + " topics" : "";
     return a && t ? "，含流程安排和 " + t + " 个议题" : a ? "，含流程安排" : t ? "，含 " + t + " 个议题" : "";
   }
 
@@ -442,11 +492,13 @@
     inviteMode = mode;
     clearTimeout(closeTimer);
     inviteFocus = document.activeElement;
-    $("[data-invite-title]").textContent = poster ? "活动长图海报" : "「" + ev.title + "」邀请函";
+    $("[data-invite-title]").textContent = english() ? (poster ? "Event poster" : translate(ev.title) + " invitation") : (poster ? "活动长图海报" : "「" + ev.title + "」邀请函");
     $("[data-invite-hint]").textContent = (touch
-      ? (poster ? "长按图片保存，发到群里或朋友圈" : "长按图片保存，发给朋友或朋友圈")
-      : "点「" + (poster ? "保存海报" : "保存邀请函") + "」下载高清图片") + (long ? " · 上下滑动看完整长图" : "");
-    $("[data-invite-save-label]").textContent = poster ? "保存海报" : "保存邀请函";
+      ? (english() ? (poster ? "Press and hold to save and share the poster" : "Press and hold to save and share the invitation")
+        : (poster ? "长按图片保存，发到群里或朋友圈" : "长按图片保存，发给朋友或朋友圈"))
+      : (english() ? "Select “" + (poster ? "Save poster" : "Save invitation") + "” to download the image"
+        : "点「" + (poster ? "保存海报" : "保存邀请函") + "」下载高清图片")) + (long ? (english() ? " · Scroll to view the full image" : " · 上下滑动看完整长图") : "");
+    $("[data-invite-save-label]").textContent = english() ? (poster ? "Save poster" : "Save invitation") : (poster ? "保存海报" : "保存邀请函");
     $(".inv__kicker").textContent = poster ? "EVENT POSTER" : "INVITATION";
     inviteEl.classList.toggle("inv--tech", long);
     inviteEl.hidden = false;
@@ -466,7 +518,7 @@
     inviteImg.classList.remove("is-revealed");
     $("[data-invite-card]").scrollTop = 0;
     $("[data-invite-loading]").hidden = false;
-    $("[data-invite-loading]").lastChild.textContent = long ? " 正在生成长图…" : " 正在为您烫金…";
+    $("[data-invite-loading]").lastChild.textContent = english() ? (long ? " Creating poster…" : " Preparing invitation…") : (long ? " 正在生成长图…" : " 正在为您烫金…");
     inviteSave.disabled = true;
     window.YWInvite.render(data).then(function (c) {
       inviteCanvas = c;
@@ -477,7 +529,11 @@
         requestAnimationFrame(function () { inviteImg.classList.add("is-revealed"); });
         inviteSave.disabled = false;
       };
-      inviteImg.alt = (poster ? "活动海报：「" + ev.title + "」" :
+      inviteImg.alt = english()
+        ? (poster ? "Event poster: " + translate(ev.title) : "Invitation for " + translate(ev.title)) +
+          (data.timeText ? ", " + data.timeText : "") + (data.place ? ", " + translate(data.place) : "") +
+          (long ? moreText(data) : "") + ". QR code at the bottom."
+        : (poster ? "活动海报：「" + ev.title + "」" :
         "邀请函：" + (data.greeting || "尊敬的" + (data.name || data.company || "嘉宾")) + "，诚邀莅临「" + ev.title + "」") +
         (data.timeText ? "，" + data.timeText : "") + (data.place ? "，" + data.place : "") +
         (long ? moreText(data) : "") + "，底部有报名二维码";
@@ -497,8 +553,8 @@
 
   function saveInvite() {
     if (!inviteCanvas) return;
-    var what = inviteMode === "poster" ? "海报" : "邀请函";
-    if (isWeChat) { toast("长按上面的" + what + "，选择「保存图片」或「发送给朋友」"); return; }
+    var what = english() ? (inviteMode === "poster" ? "poster" : "invitation") : (inviteMode === "poster" ? "海报" : "邀请函");
+    if (isWeChat) { toast(english() ? "Press and hold the " + what + " above, then select Save Image or Share" : "长按上面的" + what + "，选择「保存图片」或「发送给朋友」"); return; }
     inviteCanvas.toBlob(function (blob) {
       if (!blob) { toast("保存失败，可以长按图片保存"); return; }
       var name = what + "-" + ev.title.replace(/[\\/:*?"<>|\s]+/g, "").slice(0, 24) + ".jpg";
@@ -515,7 +571,7 @@
       a.click();
       a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
-      toast(what + "已保存");
+      toast(english() ? (inviteMode === "poster" ? "Poster saved" : "Invitation saved") : what + "已保存");
     }, "image/jpeg", 0.92);
   }
 
@@ -553,33 +609,54 @@
     }).join("");
     $("[data-talks]").innerHTML = talks.map(function (t, i) {
       var who = [t.speaker, t.role].filter(Boolean).join(" · ");
-      return "<li><span>" + String(i + 1).padStart(2, "0") + "</span><div><b>《" + esc(t.title) + "》</b>" +
-        (who ? "<small>分享人：" + esc(who) + "</small>" : "") + "</div></li>";
+      return "<li><span>" + String(i + 1).padStart(2, "0") + "</span><div><b>" + (english() ? "“" + esc(translate(t.title)) + "”" : "《" + esc(t.title) + "》") + "</b>" +
+        (who ? "<small>" + (english() ? "Speaker: " : "分享人：") + esc(translate(who)) + "</small>" : "") + "</div></li>";
     }).join("");
     $("[data-more]").hidden = !agenda.length && !talks.length;
-    $("[data-more-label]").textContent = agenda.length && talks.length ? "查看流程安排和 " + talks.length + " 个议题" :
-      agenda.length ? "查看流程安排" : "查看 " + talks.length + " 个议题";
+    $("[data-more-label]").textContent = english()
+      ? (agenda.length && talks.length ? "View agenda and " + talks.length + " topics" : agenda.length ? "View agenda" : "View " + talks.length + " topics")
+      : agenda.length && talks.length ? "查看流程安排和 " + talks.length + " 个议题" : agenda.length ? "查看流程安排" : "查看 " + talks.length + " 个议题";
     $("[data-notice]").hidden = !ev.notice;
     $("[data-notice-text]").textContent = ev.notice || "";
   }
 
+  var clockOffset = 0, expiryTimer;
+  function checkExpiry() {
+    clearTimeout(expiryTimer);
+    if (!ev || ev.state === "draft") return false;
+    var now = Date.now() + clockOffset;
+    if (ev.endsAtMs && now >= ev.endsAtMs) ev.state = "closed";
+    else if (ev.state !== "closed" && ev.deadlineMs && now >= ev.deadlineMs) ev.state = "deadline";
+    var blocked = ev.state === "closed" || ev.state === "deadline";
+    if (blocked) paintState();
+    var next = Math.min(ev.endsAtMs || Infinity, ev.state === "deadline" ? Infinity : ev.deadlineMs || Infinity);
+    if (ev.state !== "closed" && isFinite(next)) expiryTimer = setTimeout(checkExpiry, Math.min(2147483647, next - now + 1));
+    return blocked;
+  }
+  window.addEventListener("pageshow", checkExpiry);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkExpiry(); });
   function paintState() {
     var info = STATE_TEXT[ev.state] || STATE_TEXT.closed;
     var s = saved();
-    var canSubmit = ev.state === "open" || ev.state === "draft";
+    var canSubmit = ev.state === "open" || ev.state === "draft" || (ev.state === "full" && Boolean(s));
     ctaBtn.disabled = false;
-    ctaLabel.textContent = s && canSubmit ? "已报名 · 查看" : info.cta;
+    ctaLabel.textContent = translate(s && canSubmit ? "已报名 · 查看" : info.cta);
+    if (ev.state === "closed" || ev.state === "deadline") ctaLabel.textContent += english() ? " · View details" : " · 查看详情";
     $("[data-closed]").hidden = canSubmit;
     if (!canSubmit) {
       form.hidden = true;
       $("[data-done]").hidden = true;
-      $("[data-closed-title]").textContent = info.title;
-      $("[data-closed-text]").textContent = s ? "你已经报过名了，" + (ev.startAt ? fmtTime(ev.startAt) + "现场见。" : "现场见。") : info.text;
+      $("[data-closed-title]").textContent = translate(info.title);
+      $("[data-closed-text]").textContent = s && ev.state !== "closed"
+        ? (english() ? "You're already registered. " + (ev.startAt ? "See you " + fmtTime(ev.startAt) + "." : "See you there.") : "你已经报过名了，" + (ev.startAt ? fmtTime(ev.startAt) + "现场见。" : "现场见。"))
+        : translate(info.text);
     } else if (s) {
       form.hidden = true;
       $("[data-done]").hidden = false;
-      $("[data-done-title]").textContent = "你已报名";
-      $("[data-done-text]").textContent = (s.name ? s.name + "，" : "") + "报名信息已经提交" + (ev.startAt ? "，" + fmtTime(ev.startAt) + "现场见" : "") + "。";
+      $("[data-done-title]").textContent = translate("你已报名");
+      $("[data-done-text]").textContent = english()
+        ? (s.name ? s.name + ", " : "") + "Your registration has been submitted" + (ev.startAt ? ". See you " + fmtTime(ev.startAt) : ".")
+        : (s.name ? s.name + "，" : "") + "报名信息已经提交" + (ev.startAt ? "，" + fmtTime(ev.startAt) + "现场见" : "") + "。";
     }
   }
 
@@ -587,7 +664,9 @@
   function paintOrgName() {
     var org = String(ev.host || "").trim() || "主办方";
     Array.prototype.forEach.call(document.querySelectorAll("[data-org-name]"), function (el) { el.textContent = org; });
-    $("[data-privacy-contact]").textContent = ev.contact ? "（报名咨询：" + ev.contact + "）" : "";
+    $("[data-privacy-contact]").textContent = ev.contact
+      ? (english() ? " (Registration contact: " + ev.contact + ")" : "（报名咨询：" + ev.contact + "）")
+      : "";
   }
 
   Array.prototype.forEach.call(document.querySelectorAll("[data-privacy-open]"), function (b) {
@@ -598,26 +677,35 @@
     });
   });
 
+  function prepareCover() {
+    $("[data-cover-title]").textContent = ev.title;
+    $("[data-cover-sub]").textContent = ev.subtitle || "";
+    $("[data-cover-meta]").textContent = [withEnd(fmtTime(ev.startAt), ev.startAt, ev.endAt), ev.place].filter(Boolean).join("\n");
+    if (!ev.posterUrl) return;
+    var img = $("[data-poster]");
+    var tech = ev.invite && ev.invite.style === "tech";
+    if (tech) root.dataset.coverTheme = "tech";
+    img.alt = english() ? translate(ev.title) + " event poster" : ev.title + " 活动海报";
+    img.addEventListener("load", function () {
+      if (tech) {
+        var ratio = img.naturalWidth / img.naturalHeight;
+        if (ratio >= 0.58 && ratio <= 0.82) root.style.setProperty("--cover-ratio", ratio);
+      }
+      img.hidden = false;
+      $("[data-cover]").hidden = true;
+    }, { once: true });
+    img.src = ev.posterUrl;
+    if (!tech) {
+      $("[data-bg]").style.backgroundImage = "url(" + JSON.stringify(ev.posterUrl) + ")";
+    }
+  }
+
   function render() {
-    document.title = ev.title + " · 活动报名";
+    document.title = english() ? translate(ev.title) + " · Event registration" : ev.title + " · 活动报名";
     paintOrgName();
     root.dataset.state = "ready";
     $("[data-preview]").hidden = ev.state !== "draft";
-
-    if (ev.posterUrl) {
-      var img = $("[data-poster]");
-      img.src = ev.posterUrl;
-      img.alt = ev.title + " 活动海报";
-      img.hidden = false;
-      $("[data-cover]").hidden = true;
-      $("[data-bg]").style.backgroundImage = "url(" + JSON.stringify(ev.posterUrl) + ")";
-    } else {
-      $("[data-cover-title]").textContent = ev.title;
-      $("[data-cover-sub]").textContent = ev.subtitle || "";
-      $("[data-cover-meta]").textContent = [withEnd(fmtTime(ev.startAt), ev.startAt, ev.endAt), ev.place].filter(Boolean).join("\n");
-    }
-
-    $("[data-title]").textContent = ev.title;
+    $("[data-title]").textContent = translate(ev.title);
     var meta = [];
     if (ev.startAt) meta.push(ICONS.time + "<span>" + esc(withEnd(fmtTime(ev.startAt), ev.startAt, ev.endAt)) + "</span>");
     if (ev.place) meta.push(ICONS.place + "<span>" + esc(ev.place) + "</span>");
@@ -645,11 +733,10 @@
       paintMusic();
       startMusic();
     }
-    paintState();
-    loadMember();
+    if (member) applyMember();
+    if (!checkExpiry()) paintState();
     $("[data-email-hint]").hidden = !ev.mailInvite;
-    if (params.get("poster")) openInvite("poster");
-    else if (ev.invite && params.get("invite")) openInvite("letter");
+    prepareArtwork();
   }
 
   function missing() {
@@ -658,14 +745,27 @@
     document.title = "活动不存在";
   }
 
+  document.addEventListener("ywai:languagechange", function () {
+    if (!ev) return;
+    render();
+    if (!form.hidden) showErrors(validate(readForm()));
+    if (!inviteEl.hidden) {
+      inviteKey = null;
+      openInvite(inviteMode);
+    }
+  });
+
   front.inert = false;
   back.inert = true;
   back.setAttribute("aria-hidden", "true");
 
   if (!slug) { missing(); return; }
+  var registrationReady = loadRegistration();
   api("GET", "/api/events/" + encodeURIComponent(slug)).then(function (r) {
     if (!r.ok || !r.event) { missing(); return; }
     ev = r.event;
-    render();
+    clockOffset = ev.serverNow ? ev.serverNow - Date.now() : 0;
+    prepareCover();
+    registrationReady.then(render);
   });
 })();

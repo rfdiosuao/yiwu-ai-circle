@@ -7,6 +7,9 @@
   var A = window.YW.auth;
   var U = window.YW.ui;
 
+  function english() { return Boolean(window.YW && window.YW.i18n && window.YW.i18n.language() === "en"); }
+  function translate(value) { return window.YW && window.YW.i18n ? window.YW.i18n.t(value) : value; }
+
   /* ---------------- reveal on scroll ---------------- */
   var revealEls = document.querySelectorAll("[data-reveal]");
   if ("IntersectionObserver" in window) {
@@ -198,6 +201,23 @@
     /* 点赞 / 收藏 / 评论都存在服务端：/api/posts */
     var reactions = {};   // postId -> { likes, marks, liked, marked }
     var commentsStore = {}; // postId -> [{ name, text, at }]
+    function faceContent(person,own){
+      const initial=escapeHTML(initials(person.name||person.nickname||"义"));
+      if(!/^[a-f0-9]{24}$/.test(person.avatarKey||""))return initial;
+      const src=own?"/api/auth/avatar?v="+person.avatarKey:
+        "/api/community/avatar/"+encodeURIComponent(person.publicId)+"/"+person.avatarKey;
+      return initial+'<img data-community-face alt="" loading="lazy" decoding="async" src="'+src+'">';
+    }
+    function face(person){
+      const cls='avatar community-face '+(TONE_CLASS[person.tone]||"avatar--red");
+      const body=faceContent(person,false);
+      return /^[1-9]\d{4,7}$/.test(person.publicId)?
+        '<a class="'+cls+'" href="/'+person.publicId+'" aria-label="'+escapeHTML(person.name||"圈友")+'">'+body+'</a>':
+        '<span class="'+cls+'">'+body+'</span>';
+    }
+    document.addEventListener("error",function(e){
+      if(e.target.matches?.("img[data-community-face]"))e.target.remove();
+    },true);
     var TONE_CLASS = ["", "avatar--red", "avatar--teal", "avatar--gold"];
 
     function paintActs(postEl) {
@@ -227,8 +247,8 @@
       if (!box) return;
       var list = commentsStore[id] || [];
       var html = list.map(function (c) {
-        return '<div class="cmt"><b>' + escapeHTML(c.name) +
-          "<span>" + escapeHTML(typeof c.at === "number" ? fmtTime(c.at) : c.at) + "</span></b><p>" + escapeHTML(c.text) + "</p></div>";
+        return '<div class="cmt">'+face(c)+'<b>' + escapeHTML(c.name) +
+          "<span>" + escapeHTML(typeof c.at === "number" ? fmtTime(c.at) : c.at) + "</span></b><p data-community-text>" + escapeHTML(c.text) + "</p></div>";
       }).join("");
       var old = box.querySelectorAll(".cmt");
       Array.prototype.forEach.call(old, function (n) { n.remove(); });
@@ -251,15 +271,15 @@
       node.dataset.seq = data.seq || "999999";
       node.innerHTML =
         '<div class="post__head">' +
-        '<span class="avatar ' + (TONE_CLASS[data.tone] || "avatar--red") + '">' + escapeHTML(initials(data.name)) + "</span>" +
+        face(data) +
         '<div class="post__who"><strong>' +
         (data.hasProfile && data.uid
           ? '<a href="profile.html?id=' + encodeURIComponent(data.uid) + '" title="查看 ' + escapeHTML(data.name) + ' 的主页">' + escapeHTML(data.name || "圈友") + "</a>"
           : escapeHTML(data.name || "圈友")) +
         ' <span class="tag tag--red">' + (fresh ? "刚刚发布" : "圈友发帖") + "</span></strong>" +
         "<span>义乌 · " + escapeHTML(data.tag) + " · " + escapeHTML(fmtTime(data.at)) + "</span></div></div>" +
-        '<div class="post__title">' + escapeHTML(data.title) + "</div>" +
-        '<p class="post__body">' + escapeHTML(data.body || "") + "</p>" +
+        '<div class="post__title" data-community-text>' + escapeHTML(data.title) + "</div>" +
+        '<p class="post__body" data-community-text>' + escapeHTML(data.body || "") + "</p>" +
         '<div class="post__foot">' +
         '<button class="act" type="button" data-act="like" data-base="0">♡ 赞 <span data-n>0</span></button>' +
         '<button class="act" type="button" data-act="comment" data-base="0">◌ 评论 <span data-n>0</span></button>' +
@@ -396,7 +416,10 @@
         if (form) form.hidden = !session;
         if (lockedBar) lockedBar.hidden = !!session;
         var av = composer.querySelector("[data-composer-avatar]");
-        if (av && session) av.textContent = initials(session.nickname);
+        if(av){
+          av.className="avatar "+(TONE_CLASS[session?.tone]||"avatar--red");
+          av.innerHTML=session?faceContent(session,true):"";
+        }
       }
 
       syncAuth();
@@ -599,12 +622,12 @@
       var btn = e.target.closest("[data-apply]");
       if (!btn) return;
       var name = btn.dataset.apply;
-      A.requireAuth("申请对接「" + name + "」需要先登录，方便商家回复你。", function () {
+      A.requireAuth(english() ? "Sign in to contact " + translate(name) + ". The merchant can reply to you." : "申请对接「" + name + "」需要先登录，方便商家回复你。", function () {
         btn.disabled = true;
         btn.textContent = "已提交申请";
         btn.classList.remove("btn--red");
         btn.classList.add("btn--ghost");
-        U.toast("已把「" + name + "」的对接申请发给商家");
+        U.toast(english() ? "Your request to contact " + translate(name) + " was sent to the merchant." : "已把「" + name + "」的对接申请发给商家");
       });
     });
 
@@ -703,7 +726,7 @@
       if (!btn) return;
       var name = btn.dataset.name;
       var zone = btn.dataset.zoneName || "";
-      A.requireAuth("查看商家联系方式需要先登录，避免被批量采集。", function (session) {
+      A.requireAuth(english() ? "Sign in to view verified merchant contact details." : "查看商家联系方式需要先登录，避免被批量采集。", function (session) {
         btn.disabled = true;
         A.api("GET", "/api/merchants/" + encodeURIComponent(btn.dataset.mid || "") + "/contact").then(function (r) {
           btn.disabled = false;
@@ -718,7 +741,9 @@
       function showContact(session, ct) {
         var body = contactModal.querySelector("[data-contact-body]");
         var sub = contactModal.querySelector("[data-contact-sub]");
-        sub.textContent = name + (zone ? " · " + zone : "") + "　（已登录：" + session.nickname + "）";
+        sub.textContent = english()
+          ? translate(name) + (zone ? " · " + translate(zone) : "") + " (signed in as " + session.nickname + ")"
+          : name + (zone ? " · " + zone : "") + "　（已登录：" + session.nickname + "）";
         body.innerHTML =
           '<div class="contact-row"><span>联系人</span><b>' + escapeHTML(ct.owner || "档口负责人") + "</b></div>" +
           '<div class="contact-row"><span>手机</span><b>' + escapeHTML(ct.phone || "—") + "</b></div>" +
@@ -730,12 +755,12 @@
           var v = ct.wechat || ct.phone || "";
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(v).then(function () {
-              U.toast("微信号已复制：" + v);
+              U.toast(english() ? "WeChat ID copied: " + v : "微信号已复制：" + v);
             }, function () {
-              U.toast("微信号：" + v);
+              U.toast(english() ? "WeChat ID: " + v : "微信号：" + v);
             });
           } else {
-            U.toast("微信号：" + v);
+            U.toast(english() ? "WeChat ID: " + v : "微信号：" + v);
           }
         });
         U.openModal(contactModal);
@@ -816,7 +841,7 @@
       var a = document.createElement("a");
       a.href = "profile.html?u=" + phone;
       a.textContent = name;
-      a.title = "查看 " + name + " 的主页";
+      a.title = english() ? "View " + translate(name) + "'s profile" : "查看 " + name + " 的主页";
       a.style.borderBottom = "1px solid rgba(20, 18, 10, 0.24)";
       node.parentNode.replaceChild(a, node);
     });
@@ -825,7 +850,7 @@
   var joinBtns = document.querySelectorAll("[data-join]");
   Array.prototype.forEach.call(joinBtns, function (btn) {
     btn.addEventListener("click", function () {
-      A.requireAuth("申请入驻需要先登录，我们会在 1 个工作日内联系你。", function () {
+      A.requireAuth(english() ? "Sign in to request a listing. Our team will be in touch within one business day." : "申请入驻需要先登录，我们会在 1 个工作日内联系你。", function () {
         U.toast("入驻申请已提交，运营会尽快联系你");
       });
     });
@@ -855,17 +880,18 @@
       var n = liveCounts();
       Array.prototype.forEach.call(document.querySelectorAll('[data-stat="posts-today"]'), function (el) {
         el.textContent = n.posts;
-        el.title = "今天社区发布 " + n.posts + " 条";
+        el.title = english() ? "Community posts today: " + n.posts : "今天社区发布 " + n.posts + " 条";
       });
       Array.prototype.forEach.call(document.querySelectorAll('[data-stat="merchants"]'), function (el) {
         el.textContent = n.merchants;
         if (el.hasAttribute("data-count")) el.setAttribute("data-count", n.merchants);
-        el.title = "商家名录中已认证 " + n.merchants + " 家";
+        el.title = english() ? "Verified merchants: " + n.merchants : "商家名录中已认证 " + n.merchants + " 家";
       });
     });
   }
 
   paintLiveStats();
+  document.addEventListener("ywai:languagechange", paintLiveStats);
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) paintLiveStats();
   });
@@ -949,6 +975,7 @@
     }
 
     function load() {
+      if (document.hidden) return;
       var i = 0;
 
       function attempt() {
@@ -986,7 +1013,8 @@
       attempt();
     }
 
-    load();
+    if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 3000 });
+    else setTimeout(load, 1200);
     setInterval(load, REFRESH);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden && Date.now() - paintedAt > REFRESH) load();
@@ -1017,7 +1045,7 @@
     function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
 
     function hhmm(ts) {
-      return new Date(ts || Date.now()).toLocaleTimeString("zh-CN", {
+      return new Date(ts || Date.now()).toLocaleTimeString(english() ? "en-US" : "zh-CN", {
         hour: "2-digit", minute: "2-digit", hour12: false
       });
     }
@@ -1030,27 +1058,33 @@
         el.textContent = spaceText;
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-live-rate]"), function (el) {
-        el.textContent = rateText + " 元/kg";
+        el.textContent = rateText + (english() ? " CNY/kg" : " 元/kg");
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-live-rate-num]"), function (el) {
         el.textContent = rateText;
       });
 
-      var stamp = note || ("实时 " + hhmm(state.at));
+      var stamp = note ? translate(note) : (english() ? "Live " + hhmm(state.at) : "实时 " + hhmm(state.at));
       Array.prototype.forEach.call(document.querySelectorAll("[data-live-stamp]"), function (el) {
         el.textContent = stamp;
         el.className = "up";
       });
 
-      var title = "中东专线舱位与义乌→利雅得运价 · " +
-        (MODE === "api"
-          ? (state.online ? "数据来源：物流接口" : "物流接口不可用，显示上次数据")
-          : "演示实时，每 " + Math.round(REFRESH / 1000) + " 秒模拟波动；接入物流接口后为真实数据") +
-        (state.at ? " · 更新于 " + new Date(state.at).toLocaleString("zh-CN") : "");
+      var title = english()
+        ? "Middle East capacity and Yiwu → Riyadh freight rate · " +
+          (MODE === "api" ? (state.online ? "Live logistics data" : "Logistics feed unavailable; showing last update") : "Demo updates every " + Math.round(REFRESH / 1000) + " seconds") +
+          (state.at ? " · Updated " + new Date(state.at).toLocaleString("en-US") : "")
+        : "中东专线舱位与义乌→利雅得运价 · " +
+          (MODE === "api"
+            ? (state.online ? "数据来源：物流接口" : "物流接口不可用，显示上次数据")
+            : "演示实时，每 " + Math.round(REFRESH / 1000) + " 秒模拟波动；接入物流接口后为真实数据") +
+          (state.at ? " · 更新于 " + new Date(state.at).toLocaleString("zh-CN") : "");
       Array.prototype.forEach.call(document.querySelectorAll("[data-live='logistics']"), function (el) {
         el.title = title;
       });
     }
+
+    document.addEventListener("ywai:languagechange", function () { paint(); });
 
     var cache = readCache();
     if (cache && isFinite(cache.space) && isFinite(cache.rate)) {
@@ -1093,6 +1127,7 @@
     }
 
     function tick() {
+      if (document.hidden) return;
       if (MODE === "api") loadApi();
       else simulate();
     }
@@ -1163,6 +1198,100 @@
 
     setAria();
     if (!reduce) start();
+  })();
+
+  /* ---- 义乌购店铺名录：服务端搜索 + 外跳按钮 ---- */
+  function updateFinder() {
+    var field = document.querySelector(".finder input");
+    if (field) field.placeholder = document.documentElement.lang === "en" ? "Shop, booth or product" : "店名、铺位、主营产品";
+  }
+  updateFinder();
+  document.addEventListener("ywai:languagechange", updateFinder);
+  (function yiwugoDirectory() {
+    var grid = document.querySelector("[data-yw-grid]");
+    if (!grid) return;
+    var zoneWrap = document.querySelector("[data-yw-zones]");
+    var searchInput = document.querySelector("[data-yw-search]");
+    var prevBtn = document.querySelector("[data-yw-prev]");
+    var nextBtn = document.querySelector("[data-yw-next]");
+    var info = document.querySelector("[data-yw-info]");
+    var empty = document.querySelector("[data-yw-empty]");
+    var totalEl = document.querySelector("[data-yw-total]");
+    var state = { q: "", zone: "", page: 1, size: 24, pages: 0 };
+    var seq = 0;
+    state.q = (new URLSearchParams(location.search).get("q") || "").trim().slice(0,80);
+    if (searchInput && state.q) {
+      searchInput.value = state.q;
+      searchInput.style.scrollMarginTop = "120px";
+      requestAnimationFrame(function(){searchInput.scrollIntoView({block:"start"});});
+    }
+    var zonesDone = false;
+    var debounce = null;
+
+    function card(m) {
+      var go = english() ? "Visit YiwuGo shop" : "去义乌购店铺";
+      return '<article class="merchant merchant--yw">' +
+        '<div class="merchant__stall"><span class="mono">' + (english() ? "STALL" : "铺位号") + '</span><b>' + escapeHTML(m.stall || "—") + "</b><span>" + escapeHTML(m.zone || "") + "</span></div>" +
+        '<div class="merchant__main"><h3>' + escapeHTML(m.name) + ' <span class="verified">义乌购</span></h3>' +
+        '<div class="merchant__tags">' + (m.tags || []).slice(0, 6).map(function (t) { return '<span class="tag">' + escapeHTML(t) + "</span>"; }).join("") + "</div>" +
+        '<div class="merchant__act"><a class="btn btn--sm btn--ink" href="' + escapeHTML(m.url) + '" target="_blank" rel="noopener noreferrer">' + go + ' <span class="arrow">↗</span></a></div></div></article>';
+    }
+
+    function renderZones(zones, total) {
+      if (!zoneWrap || zonesDone) return;
+      zonesDone = true;
+      var html = '<button class="chip is-on" type="button" data-yw-zone="">' + (english() ? "All" : "全部") + ' <span class="chip__n">' + total + "</span></button>";
+      html += zones.map(function (z) {
+        return '<button class="chip" type="button" data-yw-zone="' + escapeHTML(z.zone) + '">' + escapeHTML(z.zone) + ' <span class="chip__n">' + z.count + "</span></button>";
+      }).join("");
+      zoneWrap.innerHTML = html;
+      zoneWrap.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-yw-zone]");
+        if (!btn) return;
+        Array.prototype.forEach.call(zoneWrap.querySelectorAll("[data-yw-zone]"), function (b) { b.classList.toggle("is-on", b === btn); });
+        state.zone = btn.getAttribute("data-yw-zone") || "";
+        state.page = 1;
+        load();
+      });
+    }
+
+    function load() {
+      var mySeq = ++seq;
+      var qs = "?q=" + encodeURIComponent(state.q) + "&zone=" + encodeURIComponent(state.zone) +
+        "&page=" + state.page + "&size=" + state.size;
+      fetch("/api/yiwugo/merchants" + qs, { cache: "no-store" })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (mySeq !== seq || !data || data.ok === false) return;
+          state.page = data.page;
+          state.pages = data.pages;
+          grid.innerHTML = (data.items || []).map(card).join("");
+          if (empty) empty.hidden = (data.items || []).length > 0;
+          if (totalEl) totalEl.textContent = Number(data.zones ? data.zones.reduce(function (s, z) { return s + z.count; }, 0) : data.total).toLocaleString("en-US");
+          if (info) info.textContent = english()
+            ? "Page " + data.page + " / " + data.pages + " · " + data.total + " shops"
+            : "第 " + data.page + " / " + data.pages + " 页 · 共 " + data.total + " 家";
+          if (prevBtn) prevBtn.disabled = data.page <= 1;
+          if (nextBtn) nextBtn.disabled = !data.pages || data.page >= data.pages;
+          renderZones(data.zones || [], data.zones ? data.zones.reduce(function (s, z) { return s + z.count; }, 0) : data.total);
+        })
+        .catch(function () { /* 名录加载失败时保持空白，不影响上方认证商家 */ });
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener("input", function () {
+        clearTimeout(debounce);
+        debounce = setTimeout(function () {
+          state.q = searchInput.value.trim();
+          state.page = 1;
+          load();
+        }, 250);
+      });
+    }
+    if (prevBtn) prevBtn.addEventListener("click", function () { if (state.page > 1) { state.page--; load(); } });
+    if (nextBtn) nextBtn.addEventListener("click", function () { if (!state.pages || state.page < state.pages) { state.page++; load(); } });
+    document.addEventListener("ywai:languagechange", function () { zonesDone = false; load(); });
+    load();
   })();
 
 })();

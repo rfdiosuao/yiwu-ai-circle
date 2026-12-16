@@ -1,0 +1,18 @@
+#trafficPanel{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr);margin-bottom:26px}
+#trafficPanel button{background:transparent;border:1px solid transparent;padding:8px 10px;border-radius:10px;cursor:pointer;color:inherit;font-size:13px}
+#trafficPanel button:hover{border-color:#ddd8cf}
+#trafficPanel button[aria-pressed=true]{background:#20201c;color:white}
+.trLine,.trLine>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.trCards,.trGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,174px),1fr));gap:12px}
+.trGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.trGrid .panel,.trChart{min-width:0;margin:0}
+.trGrid .tbl-wrap{max-height:340px;overflow:auto}
+.trGrid table{width:100%;min-width:0;white-space:nowrap}
+.trGrid th,.trGrid td{padding:11px 12px;text-align:right}
+.trGrid :is(th,td):first-child{text-align:left}
+.trChart{padding:18px}
+.trBars{display:flex;align-items:end;overflow:auto;margin:20px 0 10px}
+.trBars div{flex:1;min-width:54px;text-align:center;font:13px monospace}
+.trBars i{display:block;max-width:38px;width:60%;margin:6px auto;border-radius:4px 4px 0 0}
+.trChart p{font-size:12px;line-height:1.7;color:#70695e}
+@media(max-width:900px){.trGrid{grid-template-columns:minmax(0,1fr)}.trCards{grid-template-columns:repeat(2,minmax(0,1fr))}.trCards .kpi{padding:12px}.trCards .kpi__value{font-size:24px}}

@@ -6,6 +6,7 @@
 
   var A = window.YW.auth;
   var U = window.YW.ui;
+  function english() { return Boolean(window.YW && window.YW.i18n && window.YW.i18n.language() === "en"); }
   var sheet = document.querySelector(".auth__sheet");
   if (!sheet) return;
 
@@ -27,6 +28,15 @@
     var closed = sheet.querySelector("[data-login-closed]");
     if (!closed) return;
     closed.hidden = false;
+    if (d.settings.emailLogin && steps.email) {
+      Array.prototype.forEach.call(sheet.querySelectorAll(".auth__tab"), function (t) {
+        t.style.display = t.dataset.tab === "email" ? "" : "none";
+      });
+      ["otp", "pw", "profile", "done"].forEach(function (k) { if (steps[k]) steps[k].hidden = true; });
+      steps.email.hidden = false;
+      show("email");
+      return;
+    }
     if (tabs) tabs.hidden = true;
     Array.prototype.forEach.call(sheet.querySelectorAll(".auth-step, .auth-div, .socials, .demo-hint, .auth-legal, .auth__desc"), function (el) { el.hidden = true; });
   }).catch(function () {});
@@ -34,8 +44,11 @@
   var pending = null;
 
   var params = new URLSearchParams(window.location.search);
-  var rawRedirect = params.get("redirect") || "index.html";
-  var safeRedirect = /^[\w\-.]+\.html(\?[\w\-.=&%]+)?(#[\w-]+)?$/.test(rawRedirect) ? rawRedirect : "index.html";
+  function destination(user) {
+    if (params.get("redirect") === "certify.html") return "certify.html";
+    return "profile.html" + (user.userId ? "?id=" + encodeURIComponent(user.userId) : "");
+  }
+
 
   function show(step) {
     Object.keys(steps).forEach(function (k) {
@@ -182,6 +195,88 @@
     submitOtp();
   });
 
+  /* ---------------- email OTP step ---------------- */
+  var emailForm = steps.email;
+  if (emailForm) {
+    var emailInput = emailForm.querySelector("[data-email]");
+    var emailSendBtn = emailForm.querySelector("[data-send-email-code]");
+
+    U.bindOtp(emailForm, function () { submitEmail(); });
+
+    emailSendBtn.addEventListener("click", function () {
+      var v = A.validateEmail(emailInput.value);
+      if (!v.ok) {
+        U.fieldError(emailForm, "email", v.msg);
+        U.shake(emailInput);
+        emailInput.focus();
+        return;
+      }
+      U.fieldError(emailForm, "email", "");
+      emailSendBtn.disabled = true;
+      A.requestEmailCode(v.value).then(function (r) {
+        emailSendBtn.disabled = false;
+        if (!r.ok) {
+          U.setStatus(emailForm, "error", r.msg);
+          return;
+        }
+        U.setStatus(emailForm, "info", r.real
+          ? "验证码已发送至 " + v.value + " · " + (r.exp || 5) + " 分钟内有效"
+          : "验证码已下发至 " + v.value + " · 演示码 " + r.code);
+        U.startCountdown(emailSendBtn, 60, "获取验证码");
+        var first = emailForm.querySelector(".otp__box");
+        if (first) first.focus();
+      });
+    });
+
+    function submitEmail() {
+      if (emailForm.dataset.locked === "1") return;
+      var v = A.validateEmail(emailInput.value);
+      if (!v.ok) {
+        U.fieldError(emailForm, "email", v.msg);
+        U.shake(emailInput);
+        return;
+      }
+      var code = U.otpValue(emailForm);
+      if (code.length !== 6) {
+        U.fieldError(emailForm, "code", "请输入完整的 6 位验证码");
+        U.shake(emailForm.querySelector(".otp"));
+        return;
+      }
+      var terms = emailForm.querySelector("[data-terms]");
+      if (terms && !terms.checked) {
+        U.setStatus(emailForm, "error", "请先阅读并同意《用户协议》与《隐私政策》");
+        emailForm.querySelector(".auth-meta").classList.add("shake");
+        setTimeout(function () { emailForm.querySelector(".auth-meta").classList.remove("shake"); }, 450);
+        return;
+      }
+      var btn = emailForm.querySelector("[data-submit]");
+      U.clearErrors(emailForm);
+      U.busy(btn, true);
+      emailForm.dataset.locked = "1";
+      A.verifyEmailCode(v.value, code).then(function (r) {
+        U.busy(btn, false);
+        emailForm.dataset.locked = "0";
+        if (!r.ok) {
+          U.fieldError(emailForm, "code", r.msg);
+          U.shake(emailForm.querySelector(".otp"));
+          U.clearOtp(emailForm);
+          return;
+        }
+        var user = A.findUserByEmail(v.value);
+        if (user) {
+          finish(user, true);
+        } else {
+          startProfile("", v.value);
+        }
+      });
+    }
+
+    emailForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      submitEmail();
+    });
+  }
+
   /* ---------------- password step ---------------- */
   var pwForm = steps.pw;
   wirePhone(pwForm);
@@ -289,20 +384,32 @@
     });
   }
 
-  function startProfile(phone) {
-    pending = { phone: phone };
+  function startProfile(phone, email) {
+    pending = { phone: phone || "", email: email || "" };
     U.clearErrors(profileForm);
-    var status = profileForm.querySelector("[data-status]");
-    if (status) {
-      status.className = "auth-status is-on is-ok";
-      status.innerHTML = '<span class="auth-status__icon">✓</span><span>手机号 +86 ' +
-        U.maskPhone(phone) + " 验证通过，设置昵称即可完成注册。</span>";
-    }
+    renderPhoneVerified(phone, email);
     var hint = profileForm.querySelector("[data-nick-phone]");
-    if (hint) hint.textContent = "+86 " + U.maskPhone(phone);
+    if (hint) hint.textContent = email || "+86 " + U.maskPhone(phone);
     show("profile");
     setTimeout(function () { if (nickInput) nickInput.focus(); }, 120);
   }
+
+  function renderPhoneVerified(phone, email) {
+    var status = profileForm.querySelector("[data-status]");
+    if (!status) return;
+    status.className = "auth-status is-on is-ok";
+    status.innerHTML = '<span class="auth-status__icon">✓</span><span>' + (email
+      ? (english()
+        ? "Email " + email + " verified. Choose a name to finish creating your account."
+        : "邮箱 " + email + " 验证通过，设置昵称即可完成注册。")
+      : (english()
+        ? "Phone +86 " + U.maskPhone(phone) + " verified. Choose a name to finish creating your account."
+        : "手机号 +86 " + U.maskPhone(phone) + " 验证通过，设置昵称即可完成注册。")) + "</span>";
+  }
+
+  document.addEventListener("ywai:languagechange", function () {
+    if (pending && steps.profile && !steps.profile.hidden) renderPhoneVerified(pending.phone, pending.email);
+  });
 
   profileForm.addEventListener("submit", function (e) {
     e.preventDefault();
@@ -324,7 +431,7 @@
     }
     var btn = profileForm.querySelector("[data-submit]") || profileForm.querySelector("button[type='submit']");
     U.busy(btn, true);
-    A.saveMe({ nickname: nv.value, tone: A.toneFor(pending.phone), password: pw }).then(function (r) {
+    A.saveMe({ nickname: nv.value, tone: A.toneFor(pending.phone || pending.email || ""), password: pw }).then(function (r) {
       U.busy(btn, false);
       if (!r.ok) {
         U.setStatus(profileForm, "error", r.msg);
@@ -337,14 +444,7 @@
   /* ---------------- done ---------------- */
   function finish(user, remember) {
     A.signIn(user, remember);
-    var name = steps.done.querySelector("[data-done-name]");
-    var phone = steps.done.querySelector("[data-done-phone]");
-    var go = steps.done.querySelector("[data-done-go]");
-    if (name) name.textContent = user.nickname;
-    if (phone) phone.textContent = "+86 " + U.maskPhone(user.phone);
-    if (go) go.setAttribute("href", safeRedirect);
-    show("done");
-    U.toast("已入场 · " + user.nickname);
+    window.location.replace(destination(user));
   }
 
   var another = steps.done.querySelector("[data-done-another]");
@@ -361,7 +461,9 @@
   /* ---------------- social buttons ---------------- */
   Array.prototype.forEach.call(sheet.querySelectorAll("[data-social]"), function (btn) {
     btn.addEventListener("click", function () {
-      U.toast("演示环境：" + btn.dataset.social + "扫码登录尚未接入，请使用手机号入场。");
+      U.toast(english()
+        ? "Demo: " + btn.dataset.social + " sign-in isn't available yet. Please use your phone number."
+        : "演示环境：" + btn.dataset.social + "扫码登录尚未接入，请使用手机号入场。");
     });
   });
 
@@ -375,14 +477,10 @@
   /* ---------------- boot ---------------- */
   var session = A.getSession();
   if (session) {
-    var user = A.findUser(session.phone) || session;
-    var name = steps.done.querySelector("[data-done-name]");
-    var phone = steps.done.querySelector("[data-done-phone]");
-    var go = steps.done.querySelector("[data-done-go]");
-    if (name) name.textContent = session.nickname;
-    if (phone) phone.textContent = "+86 " + U.maskPhone(session.phone);
-    if (go) go.setAttribute("href", safeRedirect);
-    show("done");
+    A.api("GET","/api/auth/session").then(function(r){
+      if(r.ok && r.user) window.location.replace(destination(r.user));
+      else show("otp");
+    });
   } else {
     show("otp");
     var target = document.querySelector('[data-step="otp"] [data-phone]');

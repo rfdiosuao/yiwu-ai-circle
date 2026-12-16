@@ -703,7 +703,6 @@
   .otp__box { height: 50px; font-size: 19px; }
   .auth__title { font-size: 26px; }
   .socials { grid-template-columns: 1fr; }
-  .code-row { flex-wrap: nowrap; }
   .auth__tabs .auth__tab { margin-right: 20px; }
 }
 
