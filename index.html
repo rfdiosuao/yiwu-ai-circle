@@ -58,6 +58,28 @@
 main>#ownerWx{padding-top:10px}
 </style>
 <script defer src="/assets/js/owner-wx.js?v=1215"></script>
+<style>
+#partners [data-partners-empty]{display:none}
+#partners .showroom-slot.pmark{background:none;box-shadow:none;border:0;border-radius:0;min-width:0;height:62px;gap:12px;padding:0 12px;translate:none}
+#partners .showroom-slot img{width:36px;height:36px;flex:none}
+#partners .showroom-slot .pmark__word{font:600 21px/1.35 var(--f-serif);color:var(--ink);letter-spacing:.035em;white-space:nowrap;transition:color .2s}
+#partners .showroom-slot svg{color:var(--ink-55);width:16px;transition:transform .25s}
+#partners .showroom-slot:hover .pmark__word{color:var(--red)}
+#partners .showroom-slot:hover svg{transform:translate(2px,-2px)}
+#partners .showroom-slot:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+#partners .marquee__track:has(> .showroom-slot){animation:none}
+#partners .prow--sponsor .marquee__viewport{container-type:inline-size}
+#partners .showroom-run .marquee__group{padding:6px 0;align-items:center}
+@keyframes showroomTravel{from{transform:translateX(100vw);transform:translateX(100cqw)}to{transform:translateX(-100%)}}
+@media(prefers-reduced-motion:no-preference){
+ #partners .showroom-run{animation:showroomTravel var(--dur,25s) linear infinite;animation-delay:calc(var(--dur,25s) * -.43);animation-play-state:running!important}
+
+
+ #partners .showroom-run:has(:focus-visible){transform:translateX(max(0px,50cqw - 50%))!important}
+}
+@media(prefers-reduced-motion:reduce){#partners .showroom-run{margin-inline:auto}}
+@media(max-width:600px){#partners .showroom-slot .pmark__word{font-size:18px}#partners .showroom-slot img{width:32px;height:32px}}
+</style>
 </head>
 <body data-page="home" class="has-tabbar">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -131,16 +153,19 @@ main>#ownerWx{padding-top:10px}
           <h2 class="sec-title" id="partnersTitle">一起把义乌生意做大的伙伴</h2>
           <p class="sec-sub">赞助方、合作方、支持方。每一场活动、每一个工具，背后都有他们一起搭台。</p>
         </div>
-        <button class="marquee-toggle" type="button" data-marquee-toggle aria-pressed="false" hidden>暂停滚动</button>
       </div>
       <div class="partners__empty" data-partners-empty hidden>
         <strong>赞助、合作、支持席位开放中</strong>
         <p>欢迎品牌方、服务商、协会和我们一起办活动、做内容，上榜后会展示在这里。</p>
       </div>
     </div>
-    <div class="prow prow--sponsor" data-prow="sponsor" hidden>
+    <div class="prow prow--sponsor" data-prow="sponsor">
       <div class="wrap"><div class="prow__label">赞助方 <span class="mono">SPONSORS</span></div></div>
-      <div class="marquee__viewport"><div class="marquee__track"></div></div>
+      <div class="marquee__viewport" dir="ltr"><div class="marquee__track"><a class="pmark showroom-slot" href="https://rfdiosuao.github.io/yiwu-sites/" target="_blank" rel="noopener sponsored">
+          <img src="/assets/img/logo-icon.png" width="42" height="42" alt="">
+          <span class="pmark__word">独立站样板间</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg>
+        </a></div></div>
     </div>
     <div class="prow prow--other" data-prow="other" hidden>
       <div class="wrap"><div class="prow__label">合作方 · 支持方 <span class="mono">PARTNERS</span></div></div>
@@ -216,7 +241,7 @@ main>#ownerWx{padding-top:10px}
 <script src="assets/js/config.js?v=12131" defer></script>
 <script src="assets/js/auth.js?v=12150" defer></script>
 <script src="assets/js/site.js?v=12141" defer></script>
-<script src="assets/js/showcase.js?v=25" defer></script>
+<script src="assets/js/showcase.js?v=27solo" defer></script>
 <script defer src="assets/js/community.js?v=12141"></script>
 </body>
 </html>
