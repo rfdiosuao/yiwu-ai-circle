@@ -302,7 +302,7 @@
         if (!r.ok) return;
         reactions = r.reactions || {};
         commentsStore = r.comments || {};
-        Array.prototype.forEach.call(feed.querySelectorAll(".post[data-server]"), function (n) { n.remove(); });
+        Array.prototype.forEach.call(feed.querySelectorAll(".post"), function (n) { if (!n.hasAttribute("data-server")) n.remove(); });
         (r.posts || []).slice().reverse().forEach(function (p) {
           p.mine = isMine(p);
           var el = buildPost(p);
