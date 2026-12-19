@@ -887,6 +887,13 @@
         if (el.hasAttribute("data-count")) el.setAttribute("data-count", n.merchants);
         el.title = english() ? "Verified merchants: " + n.merchants : "商家名录中已认证 " + n.merchants + " 家";
       });
+      A.api("GET", "/api/traffic/public").then(function (traffic) {
+        if (!traffic.ok) return;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-stat="site-pv"]'), function (el) {
+          el.textContent = Number(traffic.pv || 0).toLocaleString("zh-CN");
+          el.title = english() ? "Real site page views" : "网站真实累计浏览量";
+        });
+      });
     });
   }
 
